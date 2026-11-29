@@ -24,6 +24,15 @@ web_server_hash="$(shasum -a 256 "$TEST_ROOT/sg1_v4/classes/web_server.py" | awk
 address_manager_hash="$(shasum -a 256 "$TEST_ROOT/sg1_v4/classes/stargate_address_manager.py" | awk '{print $1}')"
 printf '%s\n' '<nav><ul class="navbar-nav"><li class="nav-item"><a class="nav-link" href="address_book.htm">Address Book</a></li><li class="nav-item"><a class="nav-link" href="help.htm">Help</a></li></ul></nav><script src="/js/address_book.js"></script>' > "$TARGET/address_book.htm"
 printf '%s\n' '<nav><ul class="navbar-nav"><li class="nav-item"><a class="nav-link" href="address_book.htm">Address Book</a></li><li class="nav-item"><a class="nav-link" href="help.htm">Help</a></li></ul></nav>' > "$TARGET/index.htm"
+cat > "$TARGET/config.htm" <<'EOF'
+<ul class="navbar-nav">
+  <li class="nav-item">
+    <a class="nav-link" href="help.htm">Help</a>
+  </li>
+</ul>
+<p>Existing configuration</p>
+EOF
+cp "$TARGET/config.htm" "$TARGET/connection_history.htm"
 printf 'RETRO PAGE\n' > "$TARGET/retro/address_book.html"
 printf '%s\n' 'div.innerHTML = `<div class="navigation-menu"><a ${isActive('\''/retro/address_book.html'\'')}>Address Book</a><a href="/help.htm">Help</a></div>`;' > "$TARGET/retro/js/navigation.js"
 touch "$TARGET/retro/dial.html" "$TARGET/retro/dial9.html"
@@ -85,6 +94,34 @@ grep -q '"dialTarget":"retro"' "$TARGET/stellar-archive/data/integration-nav.js"
 grep -q 'symbolCount > 6 ? "/retro/dial9.html" : "/retro/dial.html"' "$TARGET/js/address_book.js"
 grep -q 'address_book.js?v=stellar-archive-1.5.44-status' "$TARGET/address_book.htm"
 
+# Reproduce an update after Smart History replaced the old navbar page and a
+# prior operation removed an Archive link or left harmless navigation spacing.
+nav_snapshot="$TARGET/.stellar-archive-addon/managed/original-nav-pages"
+cat > "$TARGET/connection_history.htm" <<'EOF'
+<!doctype html>
+<meta http-equiv="refresh" content="0; url=/retro/history.html">
+<a href="/retro/history.html">Open Smart Connection History</a>
+EOF
+cp "$TARGET/connection_history.htm" "$TEST_ROOT/history-redirect.htm"
+cp "$TARGET/connection_history.htm" "$nav_snapshot/connection_history.htm"
+python3 "$PACKAGE_DIR/patch_navigation_links.py" --kind original --file "$TARGET/index.htm" --remove >/dev/null
+perl -pi -e 's{^  <li class="nav-item">}{\n  <li class="nav-item">}' "$TARGET/config.htm"
+cp "$TARGET/config.htm" "$TEST_ROOT/config-before-upgrade.htm"
+perl -pi -e 's/Existing configuration/Unrelated configuration edit/' "$TARGET/config.htm"
+if "$PACKAGE_DIR/install.sh" --target "$TARGET" --replace standalone --dry-run >"$TEST_ROOT/rejected.log" 2>&1; then
+  printf 'unrelated configuration edit was accepted\n' >&2
+  exit 1
+fi
+grep -q 'managed Original navigation page was changed: config.htm' "$TEST_ROOT/rejected.log"
+cp "$TEST_ROOT/config-before-upgrade.htm" "$TARGET/config.htm"
+"$PACKAGE_DIR/install.sh" --target "$TARGET" --replace standalone --dry-run >/dev/null
+cmp "$TARGET/config.htm" "$TEST_ROOT/config-before-upgrade.htm"
+"$PACKAGE_DIR/install.sh" --target "$TARGET" --replace standalone >/dev/null
+cmp "$TARGET/connection_history.htm" "$TEST_ROOT/history-redirect.htm"
+[[ ! -e "$nav_snapshot/connection_history.htm" ]]
+grep -q 'STELLAR_ARCHIVE_STANDALONE_LINK' "$TARGET/index.htm"
+grep -q 'Existing configuration' "$TARGET/config.htm"
+
 # A managed add-on installed after Archive may legitimately extend the shared
 # backend and Retro navigation. A later Archive update must preserve those
 # declared files while retaining strict validation for everything else.
@@ -134,6 +171,7 @@ grep -q 'mode=retro' "$TARGET/retro/address_book.html"
 
 "$PACKAGE_DIR/install.sh" --target "$TARGET" --replace standalone >/dev/null
 "$PACKAGE_DIR/install.sh" --target "$TARGET" --uninstall >/dev/null
+cmp "$TARGET/connection_history.htm" "$TEST_ROOT/history-redirect.htm"
 [[ ! -d "$TARGET/.stellar-archive-addon" ]]
 [[ "$(shasum -a 256 "$TARGET/address_book.htm" | awk '{print $1}')" = "$original_hash" ]]
 [[ "$(shasum -a 256 "$TARGET/retro/address_book.html" | awk '{print $1}')" = "$retro_hash" ]]

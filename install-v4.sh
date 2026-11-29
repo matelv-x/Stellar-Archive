@@ -165,9 +165,19 @@ run_copy() {
 current_mode="none"
 if [[ -f "$STATE/current-mode" ]]; then current_mode="$(<"$STATE/current-mode")"; fi
 
+# Smart Connection History can replace the old Original page with a redirect.
+# In that case the captured navbar page no longer belongs to Archive.
+history_is_redirect() {
+  local page="$TARGET/connection_history.htm"
+  [[ "$1" = 'connection_history.htm' && -f "$page" ]] &&
+    grep -Eiq 'http-equiv="refresh"[[:space:]]+content="[0-9]+;[[:space:]]*url=/retro/history\.html"' "$page" &&
+    ! grep -Eiq 'navbar-nav|STELLAR_ARCHIVE_STANDALONE_LINK' "$page"
+}
+
 validate_managed_pages() {
   local expected_original="$ORIGINALS/address_book.htm"
   local expected_retro=""
+  local name
   [[ -f "$ORIGINALS/retro-address_book.html" ]] && expected_retro="$ORIGINALS/retro-address_book.html"
   case "$current_mode" in
     original)
@@ -194,7 +204,11 @@ validate_managed_pages() {
   if [[ -d "$MANAGED/original-nav-pages" ]]; then
     for expected in "$MANAGED/original-nav-pages"/*.htm; do
       [[ -e "$expected" ]] || continue
-      matches_wrapper "$TARGET/$(basename -- "$expected")" "$expected" || die "managed Original navigation page was changed: $(basename -- "$expected")"
+      name="$(basename -- "$expected")"
+      if history_is_redirect "$name"; then continue; fi
+      matches_wrapper "$TARGET/$name" "$expected" ||
+        python3 "$SCRIPT_DIR/patch_navigation_links.py" --kind original --file "$TARGET/$name" --matches-managed "$expected" ||
+        die "managed Original navigation page was changed: $name"
     done
   fi
   if ((HAS_RETRO)) && [[ -f "$MANAGED/retro-navigation.js" ]]; then
@@ -354,6 +368,7 @@ if ((HAS_RETRO)); then run_copy "$ORIGINALS/retro-address_book.html" "$RETRO_PAG
 if ((UNINSTALL)); then
   for original_nav in "$NAV_ORIGINALS"/*.htm; do
     [[ -e "$original_nav" ]] || continue
+    if history_is_redirect "$(basename -- "$original_nav")"; then continue; fi
     run_copy "$original_nav" "$TARGET/$(basename -- "$original_nav")"
   done
   if ((HAS_RETRO)); then run_copy "$ORIGINALS/retro-navigation.js" "$RETRO_NAV"; fi
@@ -365,6 +380,7 @@ if ((UNINSTALL)); then
 else
   for original_nav in "$NAV_ORIGINALS"/*.htm; do
     [[ -e "$original_nav" ]] || continue
+    if history_is_redirect "$(basename -- "$original_nav")"; then continue; fi
     current_nav="$TARGET/$(basename -- "$original_nav")"
     if [[ -f "$current_nav" ]] && grep -q 'STELLAR_ARCHIVE_STANDALONE_LINK' "$current_nav"; then
       python3 "$SCRIPT_DIR/patch_navigation_links.py" --kind original --file "$current_nav" --remove
@@ -441,6 +457,7 @@ case "$MODE" in
     python3 "$SCRIPT_DIR/patch_navigation_links.py" --kind original --file "$ORIGINAL_PAGE"
     for original_nav in "$NAV_ORIGINALS"/*.htm; do
       [[ -e "$original_nav" ]] || continue
+      if history_is_redirect "$(basename -- "$original_nav")"; then continue; fi
       python3 "$SCRIPT_DIR/patch_navigation_links.py" --kind original --file "$TARGET/$(basename -- "$original_nav")"
     done
     if ((HAS_RETRO)); then python3 "$SCRIPT_DIR/patch_navigation_links.py" --kind retro --file "$RETRO_NAV"; fi
@@ -470,6 +487,7 @@ run_copy "$ORIGINAL_PAGE" "$MANAGED/address_book.htm"
 if ((HAS_RETRO)); then run_copy "$RETRO_PAGE" "$MANAGED/retro-address_book.html"; fi
 for original_nav in "$NAV_ORIGINALS"/*.htm; do
   [[ -e "$original_nav" ]] || continue
+  if history_is_redirect "$(basename -- "$original_nav")"; then continue; fi
   run_copy "$TARGET/$(basename -- "$original_nav")" "$MANAGED/original-nav-pages/$(basename -- "$original_nav")"
 done
 if ((HAS_RETRO)); then run_copy "$RETRO_NAV" "$MANAGED/retro-navigation.js"; fi

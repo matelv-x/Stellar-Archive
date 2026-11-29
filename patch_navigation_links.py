@@ -16,6 +16,36 @@ RETRO_LINK = '''        <a href="/stellar-archive/" class="stellar-archive-stand
 '''
 
 
+ORIGINAL_BLOCK = re.compile(
+    r'^[ \t]*<!--\s*STELLAR_ARCHIVE_STANDALONE_LINK\s*-->[ \t]*\r?\n'
+    r'[ \t]*<li\b(?=[^>]*class=["\'][^"\']*\bstellar-archive-standalone-link\b[^"\']*["\'])[^>]*>\s*'
+    r'<a\b(?=[^>]*href=["\']/stellar-archive/["\'])[^>]*>\s*Stellar Archive\s*</a>\s*'
+    r'</li>[ \t]*(?:\r?\n)?',
+    re.I | re.M,
+)
+ORIGINAL_NAVBAR = re.compile(
+    r'(<ul\b[^>]*class=["\'][^"\']*navbar-nav[^"\']*["\'][^>]*>)(.*?)(</ul>)', re.I | re.S
+)
+NAV_BLANK_LINES = re.compile(r'(?<=>)(\r?\n)(?:[ \t]*\r?\n)+(?=[ \t]*<)')
+
+
+def managed_original_matches(path, snapshot):
+    def without_archive_link(text):
+        # Ignore empty lines between tags only inside the navigation, where
+        # removing/reinserting the owned list item can leave an empty line.
+        def normalize_navbar(match):
+            navbar = ORIGINAL_BLOCK.sub("", match[0])
+            return NAV_BLANK_LINES.sub(r"\1", navbar)
+
+        return ORIGINAL_NAVBAR.sub(normalize_navbar, text, count=1)
+
+    active, expected = (item.read_bytes().decode("utf-8") for item in (path, snapshot))
+    for text in (active, expected):
+        if text.count(MARKER) != len(ORIGINAL_BLOCK.findall(text)) or text.count(MARKER) > 1:
+            return False
+    return without_archive_link(active) == without_archive_link(expected)
+
+
 def patch_original(path):
     text = path.read_text(encoding="utf-8", errors="replace")
     if MARKER in text:
@@ -29,7 +59,7 @@ def patch_original(path):
     if match:
         text = text[:match.start()] + "\n" + ORIGINAL_LINK + text[match.start():]
     else:
-        navbar = re.search(r'(<ul\b[^>]*class=["\'][^"\']*navbar-nav[^"\']*["\'][^>]*>)(.*?)(</ul>)', text, re.I | re.S)
+        navbar = ORIGINAL_NAVBAR.search(text)
         if not navbar:
             return False
         text = text[:navbar.end(2)] + "\n" + ORIGINAL_LINK + text[navbar.end(2):]
@@ -64,14 +94,7 @@ def remove_link(path, kind):
             flags=re.I | re.S,
         )
     else:
-        original_block = re.compile(
-            r'^[ \t]*<!--\s*STELLAR_ARCHIVE_STANDALONE_LINK\s*-->[ \t]*\r?\n'
-            r'[ \t]*<li\b(?=[^>]*class=["\'][^"\']*\bstellar-archive-standalone-link\b[^"\']*["\'])[^>]*>\s*'
-            r'<a\b(?=[^>]*href=["\']/stellar-archive/["\'])[^>]*>\s*Stellar Archive\s*</a>\s*'
-            r'</li>[ \t]*(?:\r?\n)?',
-            re.I | re.M,
-        )
-        updated, matches = original_block.subn("", text)
+        updated, matches = ORIGINAL_BLOCK.subn("", text)
         if MARKER in text and matches != 1:
             raise SystemExit(f"could not safely remove {kind} navigation marker from {path}")
     if updated == text and MARKER in text:
@@ -87,9 +110,17 @@ def main():
     parser.add_argument("--kind", choices=("original", "retro"), required=True)
     parser.add_argument("--file", type=Path, required=True)
     parser.add_argument("--remove", action="store_true")
+    parser.add_argument("--matches-managed", type=Path)
     args = parser.parse_args()
     if not args.file.is_file():
         raise SystemExit(f"navigation file missing: {args.file}")
+    if args.matches_managed:
+        if args.kind != "original" or args.remove:
+            parser.error("--matches-managed requires --kind original")
+        try:
+            return 0 if managed_original_matches(args.file, args.matches_managed) else 1
+        except (OSError, UnicodeError):
+            return 1
     if args.remove:
         changed = remove_link(args.file, args.kind)
         print(f"Stellar Archive link removed: {args.file}")
@@ -101,4 +132,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
