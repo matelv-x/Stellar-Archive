@@ -128,6 +128,34 @@ class AddonManagerTests(unittest.TestCase):
         self.assertEqual(run.call_args.args[0][2], "git@github.com:matelv-x/Example-Addon.git")
         self.assertIn("GIT_SSH_COMMAND", run.call_args.kwargs["env"])
 
+    def test_update_notes_match_the_detected_revision(self):
+        latest = "a" * 40
+        manifest = {
+            "id": "example-addon", "repository": "matelv-x/Example-Addon",
+            "update_notes": [" New DHD shortcut ", "", None],
+        }
+        remote = mock.MagicMock()
+        remote.__enter__.return_value.read.return_value = json.dumps(manifest).encode()
+        with mock.patch.object(self.manager, "_remote_revision", return_value=(latest, "")), \
+                mock.patch("matelv_addon_manager.urlopen", return_value=remote) as fetch:
+            item = self.manager.list_addons()["addons"][0]
+            self.assertEqual(item["update_notes"], ["New DHD shortcut"])
+            self.assertTrue(item["changes_url"].endswith("..." + latest))
+            self.assertEqual(self.manager.list_addons()["addons"][0]["update_notes"], item["update_notes"])
+            fetch.assert_called_once_with(
+                "https://raw.githubusercontent.com/matelv-x/Example-Addon/{}/stargate-addon.json".format(latest),
+                timeout=3,
+            )
+        self.assertEqual(self.manager.list_addons(check_remote=False)["addons"][0]["update_notes"], [])
+
+    def test_missing_update_notes_keep_the_update_link(self):
+        with mock.patch.object(self.manager, "_remote_revision", return_value=("a" * 40, "")), \
+                mock.patch("matelv_addon_manager.urlopen", side_effect=OSError("unavailable")):
+            item = self.manager.list_addons()["addons"][0]
+        self.assertTrue(item["update_available"])
+        self.assertEqual(item["update_notes"], [])
+        self.assertIn("/compare/", item["changes_url"])
+
     def test_remote_revision_retries_transient_dns_failure(self):
         revision = "a" * 40
         failed = subprocess.CompletedProcess([], 128, "", "fatal: Could not resolve host: github.com")

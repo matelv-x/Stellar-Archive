@@ -83,6 +83,20 @@ class MaintenanceTests(unittest.TestCase):
             time.sleep(0.02)
         self.fail("maintenance task did not complete")
 
+    def test_release_notes_use_the_detected_release_tag(self):
+        config = json.loads(self.config_path.read_text(encoding="utf-8"))
+        config["repository"] = "matelv-x/Stellar-Archive"
+        self.config_path.write_text(json.dumps(config), encoding="utf-8")
+        response = mock.MagicMock()
+        response.__enter__.return_value.read.return_value = json.dumps({
+            "tag_name": "v1.5.30", "body": "## Changes\n- New release notes panel",
+        }).encode()
+        with mock.patch("stellar_archive_maintenance.urllib.request.urlopen", return_value=response) as fetch:
+            self.assertEqual(self.controller.check()["update_notes"], ["New release notes panel"])
+            self.assertEqual(self.controller.check()["update_notes"], ["New release notes panel"])
+            self.assertEqual(fetch.call_count, 1)
+            self.assertTrue(fetch.call_args.args[0].full_url.endswith("/tags/v1.5.30"))
+
     def test_verified_update_runs_platform_installer(self):
         result = self.controller.start_update(Handler())
         self.assertTrue(result["success"])

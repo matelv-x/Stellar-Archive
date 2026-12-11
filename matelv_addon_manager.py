@@ -18,6 +18,7 @@ import sys
 import tempfile
 import threading
 import time
+from urllib.request import urlopen
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
@@ -44,6 +45,7 @@ class MatelvAddonManager:
         self.task_lock = threading.Lock()
         self.tasks = {}
         self.remote_cache = {}
+        self.update_notes_cache = {}
 
     def config(self):
         config = dict(self.config_provider())
@@ -457,6 +459,28 @@ class MatelvAddonManager:
         self.remote_cache[repository.lower()] = (now, revision, error)
         return revision, error
 
+    def _update_notes(self, manifest, revision):
+        repository = manifest["repository"]
+        cached = self.update_notes_cache.get(repository)
+        if cached and cached[0] == revision and time.monotonic() - cached[1] < 300:
+            return cached[2]
+        notes = []
+        if (manifest.get("visibility", "public") == "public"
+                and self._repo_from_remote("https://github.com/{}.git".format(repository)) == repository):
+            url = "https://raw.githubusercontent.com/{}/{}/stargate-addon.json".format(repository, revision)
+            try:
+                with urlopen(url, timeout=3) as response:
+                    data = json.loads(response.read(32769))
+                if (isinstance(data, dict) and data.get("id") == manifest["id"]
+                        and data.get("repository", "").lower() == repository.lower()
+                        and isinstance(data.get("update_notes"), list)):
+                    notes = [note.strip()[:240] for note in data["update_notes"][:6]
+                             if isinstance(note, str) and note.strip()]
+            except (OSError, ValueError, TypeError, AttributeError):
+                pass
+        self.update_notes_cache[repository] = (revision, time.monotonic(), notes)
+        return notes
+
     def list_addons(self, check_remote=True):
         context = self.config()
         checkouts = self._checkout_map(context["home_root"])
@@ -475,7 +499,16 @@ class MatelvAddonManager:
                 or installed_by_id[manifest["id"]]
                 or self._has_scoped_repository_access(manifest["repository"]))
         ]
+        current_by_id = {}
+        for manifest in visible_manifests:
+            addon_id = manifest["id"]
+            if installed_by_id[addon_id]:
+                checkout = checkouts.get(manifest["repository"].lower())
+                current_by_id[addon_id] = (
+                    saved_state.get(addon_id, {}).get("revision") or self._local_revision(checkout)
+                )
         remote_results = {}
+        notes_by_id = {}
         if check_remote and visible_manifests:
             workers = min(2, len(visible_manifests))
             with ThreadPoolExecutor(max_workers=workers) as executor:
@@ -493,6 +526,15 @@ class MatelvAddonManager:
                         remote_results[repository.lower()] = future.result()
                     except Exception as error:
                         remote_results[repository.lower()] = (None, str(error))
+                note_futures = {}
+                for manifest in visible_manifests:
+                    addon_id = manifest["id"]
+                    current = current_by_id.get(addon_id)
+                    latest, _ = remote_results.get(manifest["repository"].lower(), (None, ""))
+                    if current and latest and current != latest and SHA_RE.fullmatch(latest):
+                        note_futures[executor.submit(self._update_notes, manifest, latest)] = addon_id
+                for future in as_completed(note_futures):
+                    notes_by_id[note_futures[future]] = future.result()
         names_by_id = {manifest["id"]: manifest["name"] for manifest in visible_manifests}
         installed_addons = []
         available_addons = []
@@ -508,14 +550,17 @@ class MatelvAddonManager:
                 if installed_by_id.get(candidate["id"], False)
                 and manifest["id"] in candidate.get("depends_on", [])
             ]
-            current = None
-            if installed:
-                current = saved_state.get(manifest["id"], {}).get("revision") or self._local_revision(checkout)
+            current = current_by_id.get(manifest["id"])
             latest = None
             error = ""
             if check_remote:
                 latest, error = remote_results.get(manifest["repository"].lower(), (None, "update check unavailable"))
             task = dict(self.tasks.get(manifest["id"], {"state": "idle", "message": "Ready"}))
+            changes_url = ""
+            if current and latest and current != latest and SHA_RE.fullmatch(latest):
+                path = ("compare/{}...{}".format(current, latest) if SHA_RE.fullmatch(current)
+                        else "commit/{}".format(latest))
+                changes_url = "https://github.com/{}/{}".format(manifest["repository"], path)
             item = {
                 "id": manifest["id"],
                 "name": manifest["name"],
@@ -526,6 +571,8 @@ class MatelvAddonManager:
                 "installed": installed,
                 "update_available": None if not installed or not current or not latest else current != latest,
                 "check_error": error,
+                "update_notes": notes_by_id.get(manifest["id"], []),
+                "changes_url": changes_url,
                 "can_install": (not installed and not missing_dependencies
                                 and bool(manifest.get("install")) and bool(manifest.get("uninstall"))),
                 "can_update": installed and not missing_dependencies and bool(manifest.get("install")),

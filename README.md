@@ -1,6 +1,6 @@
 # Stellar Archive universal SG1_v3 / SG1_v4 installer
 
-Version 1.5.44 contains one entry-point installer and two isolated adapters. It
+Version 1.5.45 contains one entry-point installer and two isolated adapters. It
 automatically detects the standard SG1_v3 application or SG1_v4 web layout and
 uses only the matching adapter.
 
@@ -23,8 +23,8 @@ follow the selected Original or Retro integration mode.
 
 ```bash
 cd /home/pi
-unzip sg1_v3_v4_stellar_archive_universal_1.5.44.zip
-cd sg1-v3-v4-stellar-archive-universal-v1.5.44
+unzip sg1_v3_v4_stellar_archive_universal_1.5.45.zip
+cd sg1-v3-v4-stellar-archive-universal-v1.5.45
 ./install.sh
 ```
 
@@ -247,6 +247,14 @@ Stargate software once so the running Python process loads or removes the
 maintenance endpoint.
 
 ## Installed matelv-x add-ons
+
+When a public add-on update is available, Archive reads the optional
+`update_notes` array from `stargate-addon.json` at the exact detected GitHub
+revision. Use up to six plain-text entries of up to 240 characters each.
+Updates also link to the GitHub comparison. Repositories without a summary
+still offer the comparison link. Archive updates show the corresponding
+GitHub release notes.
+
 
 The same About dialog scans the current Raspberry Pi for supported add-ons from
 the `matelv-x` GitHub organization. Detection uses each add-on's installed files
