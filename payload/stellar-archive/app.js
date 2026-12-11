@@ -638,7 +638,7 @@ async function maintenanceRequest(url,options={},allowEmpty=false){
 const automaticUpdateInterval=6*60*60*1000;
 const automaticUpdateCacheKey='stellar-archive-update-check-v2';
 const dismissedUpdateStorageKey='stellar-archive-dismissed-update-v1';
-const installedArchiveVersion='1.5.44';
+const installedArchiveVersion='1.5.45';
 let automaticUpdateSummary=null;
 let automaticAddonPayload=null;
 let addonsLastCheckedAt=0;
@@ -649,6 +649,14 @@ function updateAboutUpdateIndicator(){
 function updateSummarySignature(summary){
  return [summary.archiveLatest||'',...(summary.addonUpdates||[]).map(addon=>`${addon.id}:${addon.latest_revision||''}`).sort()].join('|');
 }
+function updateNotesMarkup(notes,url){
+ const lines=Array.isArray(notes)?notes.filter(note=>typeof note==='string'&&note.trim()):[];
+ const link=typeof url==='string'&&url.startsWith('https://github.com/matelv-x/')
+  ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">View changes ↗</a>`:'';
+ if(!lines.length&&!link)return '';
+ const list=lines.length?`<ul>${lines.map(note=>`<li>${escapeHtml(note)}</li>`).join('')}</ul>`:'';
+ return `${list}${link}`;
+}
 function applyAutomaticUpdateSummaryToMaintenance(summary){
  const latest=summary?.archiveLatest||'';
  const archiveRow=document.querySelector('#dialog-maintenance .archive-row');
@@ -656,6 +664,9 @@ function applyAutomaticUpdateSummaryToMaintenance(summary){
  if(archiveRow)archiveRow.classList.toggle('update-row',Boolean(latest));
  if(archiveButton)archiveButton.textContent=latest?'UPDATE':'CHECK FOR UPDATES';
  if(latest)$('#maintenance-status').textContent=`Stellar Archive ${latest} is available.`;
+ const notes=$('#archive-update-notes');
+ notes.innerHTML=latest?updateNotesMarkup(summary.archiveNotes,summary.archiveChangesUrl):'';
+ notes.hidden=!notes.innerHTML;
 }
 function showAutomaticUpdateSummary(summary){
  automaticUpdateSummary=summary?.count?summary:null;
@@ -705,7 +716,8 @@ async function checkUpdatesAutomatically({force=false}={}){
  }
  const addonUpdates=(addonPayload?.addons||[]).filter(addon=>addon.update_available===true).map(addon=>({id:addon.id,name:addon.name,latest_revision:addon.latest_revision||''}));
  const archiveLatest=archiveStatus?.update_available===true?archiveStatus.latest_version:'';
- const summary={count:(archiveLatest?1:0)+addonUpdates.length,archiveLatest,addonUpdates};
+ const summary={count:(archiveLatest?1:0)+addonUpdates.length,archiveLatest,addonUpdates,
+  archiveNotes:archiveStatus?.update_notes||[],archiveChangesUrl:archiveStatus?.release_url||''};
  if(archiveStatus){
   $('#maintenance-status').textContent=archiveLatest?`Stellar Archive ${archiveLatest} is available.`:`Stellar Archive ${archiveStatus.current_version} is up to date.`;
  }
@@ -767,7 +779,8 @@ function renderAddons(addons,available){
   if(task.message&&task.state!=='idle')state=task.message;
   const updateDisabled=running||!addon.can_update;
   const uninstallDisabled=running||!addon.can_uninstall;
-  return `<article class="addon-row${addon.update_available===true?' update-row':''}" data-addon-id="${escapeHtml(addon.id)}"><div class="addon-row-head"><div><a class="addon-row-name" href="${escapeHtml(addon.repository_url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(addon.name)} ↗</a><div class="addon-row-meta${addon.check_error?' error':''}">${escapeHtml(state)} · LOCAL ${addonRevision(addon.current_revision)} · GITHUB ${addonRevision(addon.latest_revision)}</div></div></div><div class="dialog-actions"><button type="button" data-addon-action="update" ${updateDisabled?'disabled':''}>${addon.update_available===true?'UPDATE':'CHECK'}</button><button type="button" class="danger" data-addon-action="uninstall" ${uninstallDisabled?'disabled':''}>UNINSTALL</button></div></article>`
+  const notes=addon.update_available===true&&!addon.check_error?updateNotesMarkup(addon.update_notes,addon.changes_url):'';
+  return `<article class="addon-row${addon.update_available===true?' update-row':''}" data-addon-id="${escapeHtml(addon.id)}"><div class="addon-row-head"><div><a class="addon-row-name" href="${escapeHtml(addon.repository_url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(addon.name)} ↗</a><div class="addon-row-meta${addon.check_error?' error':''}">${escapeHtml(state)} · LOCAL ${addonRevision(addon.current_revision)} · GITHUB ${addonRevision(addon.latest_revision)}</div>${notes?`<div class="update-notes">${notes}</div>`:''}</div></div><div class="dialog-actions"><button type="button" data-addon-action="update" ${updateDisabled?'disabled':''}>${addon.update_available===true?'UPDATE':'CHECK'}</button><button type="button" class="danger" data-addon-action="uninstall" ${uninstallDisabled?'disabled':''}>UNINSTALL</button></div></article>`
  }).join('');
  $('#available-addon-list').innerHTML=availableAddons.map(addon=>{
   const reviewed=reviewedAddonRepositories.has(addon.id);
@@ -1124,6 +1137,9 @@ $('#check-archive-update').addEventListener('click',async()=>{
  setMaintenanceBusy(true,'Checking the GitHub release…');
  try{
   const status=await maintenanceRequest('/stargate/get/stellar_archive_update');
+  applyAutomaticUpdateSummaryToMaintenance(status.update_available?{
+   archiveLatest:status.latest_version,archiveNotes:status.update_notes,archiveChangesUrl:status.release_url
+  }:null);
   if(!status.update_available){setMaintenanceBusy(false,`Stellar Archive ${status.current_version} is up to date.`);return}
   confirmSystemAction({
    title:'UPDATE STELLAR ARCHIVE',

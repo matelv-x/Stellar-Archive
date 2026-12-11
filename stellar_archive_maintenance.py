@@ -67,6 +67,7 @@ class StellarArchiveMaintenance:
         self.operation_lock = threading.Lock()
         self.task = {"state": "idle", "message": "Ready"}
         self.addons = MatelvAddonManager(self.config, self.operation_lock)
+        self.release_notes_cache = None
         self.catalogue_lock = threading.Lock()
         self.catalogue_status = {"state": "idle", "message": "Packaged catalogue active"}
         self._start_catalogue_worker()
@@ -112,6 +113,26 @@ class StellarArchiveMaintenance:
             "release_url": resolved_url,
         }
 
+    def _release_notes(self, repository, version):
+        cached = self.release_notes_cache
+        if cached and cached[:2] == (repository, version) and time.monotonic() - cached[2] < 300:
+            return cached[3]
+        notes = []
+        if repository == "matelv-x/Stellar-Archive":
+            url = "https://api.github.com/repos/{}/releases/tags/v{}".format(repository, version)
+            request = urllib.request.Request(url, headers={"User-Agent": "Stellar-Archive-Updater"})
+            try:
+                with urllib.request.urlopen(request, timeout=3) as response:
+                    release = json.loads(response.read(65536))
+                body = release.get("body")
+                if release.get("tag_name") == "v" + version and isinstance(body, str):
+                    lines = [line.strip().lstrip("-* ").strip() for line in body.splitlines()]
+                    notes = [line[:240] for line in lines if line and not line.startswith("#")][:6]
+            except (OSError, ValueError, TypeError, AttributeError):
+                pass
+        self.release_notes_cache = (repository, version, time.monotonic(), notes)
+        return notes
+
     def check(self):
         config = self.config()
         task = dict(self.task)
@@ -135,6 +156,8 @@ class StellarArchiveMaintenance:
                 "latest_version": latest["version"],
                 "update_available": latest_tuple > current_tuple,
                 "release_url": latest["release_url"],
+                "update_notes": (self._release_notes(config["repository"], latest["version"])
+                                 if latest_tuple > current_tuple else []),
                 "task": task,
             }
         except Exception as error:
@@ -186,7 +209,7 @@ class StellarArchiveMaintenance:
     def _read_limited_bytes(url, limit, accept="application/octet-stream"):
         request = urllib.request.Request(url, headers={
             "Accept": accept,
-            "User-Agent": "Stellar-Archive-Catalogue/1.5.44",
+            "User-Agent": "Stellar-Archive-Catalogue/1.5.45",
         })
         with urllib.request.urlopen(request, timeout=20) as response:
             content = response.read(limit + 1)
@@ -286,7 +309,7 @@ class StellarArchiveMaintenance:
     def _download_catalogue_file(url, destination, expected_size, expected_sha):
         request = urllib.request.Request(url, headers={
             "Accept-Encoding": "identity",
-            "User-Agent": "Stellar-Archive-Catalogue/1.5.44",
+            "User-Agent": "Stellar-Archive-Catalogue/1.5.45",
         })
         digest = hashlib.sha256()
         total = 0
@@ -607,7 +630,7 @@ class StellarArchiveMaintenance:
     def _download_request(url, byte_range=None):
         headers = {
             "Accept-Encoding": "identity",
-            "User-Agent": "Stellar-Archive-Updater/1.5.44",
+            "User-Agent": "Stellar-Archive-Updater/1.5.45",
         }
         if byte_range:
             headers["Range"] = "bytes={}-{}".format(*byte_range)

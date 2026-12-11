@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.45
+
+- Show release notes next to available Stellar Archive and add-on updates.
+- Link directly to the release or to the GitHub comparison for the detected revisions.
+
 ## 1.5.44
 
 - Bundles the stationary ring, individual chevron lights, and animated

@@ -263,6 +263,9 @@ dialog p{font-size:14px;line-height:1.9}
 .addon-row-name{color:#e8d8b5;font:600 11px Georgia,serif;letter-spacing:.08em}
 .addon-row-meta{margin-top:3px;color:#7195a0;font-size:7px;letter-spacing:.08em}
 .addon-row-meta.error{color:#e5a1a4}
+.update-notes{margin-top:6px;color:#d3dedc;font-size:11px;line-height:1.45;overflow-wrap:anywhere}
+.update-notes ul{margin:0 0 3px;padding-left:1.25em}
+.update-notes a{color:#e8d8b5;text-decoration:underline}
 .addon-row .dialog-actions{margin-top:8px}
 .addon-row .dialog-actions button{padding:7px 9px;font-size:7px}
 .maintenance-fold{margin-top:12px;border:1px solid #31515c;background:#020d14a8}
