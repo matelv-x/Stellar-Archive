@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.47
+
+- Uses the packaged release version in both SG1 installers. This fixes the
+  recurring 1.5.46 update notice after a successful install.
+- Verifies the recorded version before reporting the update complete.
+
 ## 1.5.46
 
 - Shows the published incoming DHD glyph changes in Maintenance on gates
