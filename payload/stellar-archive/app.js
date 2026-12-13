@@ -774,13 +774,16 @@ function renderAddons(addons,available){
   const task=addon.task||{};
   const running=task.state==='running';
   let state=addon.check_error?`Update check unavailable: ${addon.check_error}`:(addon.update_available===true?'UPDATE AVAILABLE':(addon.update_available===false?'UP TO DATE':'INSTALLED VERSION UNKNOWN'));
+  if(addon.manual_release)state='MANUALLY MANAGED';
   if(addon.installed_dependents?.length)state+=` · REQUIRED BY ${addon.installed_dependents.join(', ')}`;
-  else if(!addon.can_uninstall)state+=` · SAFE AUTOMATIC UNINSTALL UNAVAILABLE`;
+  else if(!addon.can_uninstall&&!addon.manual_release)state+=` · SAFE AUTOMATIC UNINSTALL UNAVAILABLE`;
   if(task.message&&task.state!=='idle')state=task.message;
   const updateDisabled=running||!addon.can_update;
   const uninstallDisabled=running||!addon.can_uninstall;
-  const notes=addon.update_available===true&&!addon.check_error?updateNotesMarkup(addon.update_notes,addon.changes_url):'';
-  return `<article class="addon-row${addon.update_available===true?' update-row':''}" data-addon-id="${escapeHtml(addon.id)}"><div class="addon-row-head"><div><a class="addon-row-name" href="${escapeHtml(addon.repository_url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(addon.name)} ↗</a><div class="addon-row-meta${addon.check_error?' error':''}">${escapeHtml(state)} · LOCAL ${addonRevision(addon.current_revision)} · GITHUB ${addonRevision(addon.latest_revision)}</div>${notes?`<div class="update-notes">${notes}</div>`:''}</div></div><div class="dialog-actions"><button type="button" data-addon-action="update" ${updateDisabled?'disabled':''}>${addon.update_available===true?'UPDATE':'CHECK'}</button><button type="button" class="danger" data-addon-action="uninstall" ${uninstallDisabled?'disabled':''}>UNINSTALL</button></div></article>`
+  const notes=addon.manual_release
+   ?updateNotesMarkup(addon.manual_release.notes,addon.manual_release.url)
+   :(addon.update_available===true&&!addon.check_error?updateNotesMarkup(addon.update_notes,addon.changes_url):'');
+  return `<article class="addon-row${addon.update_available===true?' update-row':''}" data-addon-id="${escapeHtml(addon.id)}"><div class="addon-row-head"><div><a class="addon-row-name" href="${escapeHtml(addon.repository_url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(addon.name)} ↗</a><div class="addon-row-meta${addon.check_error?' error':''}">${escapeHtml(state)} · LOCAL ${addonRevision(addon.current_revision)} · GITHUB ${addonRevision(addon.latest_revision)}</div>${notes?`<div class="update-notes">${notes}</div>`:''}</div></div>${addon.manual_release?'':`<div class="dialog-actions"><button type="button" data-addon-action="update" ${updateDisabled?'disabled':''}>${addon.update_available===true?'UPDATE':'CHECK'}</button><button type="button" class="danger" data-addon-action="uninstall" ${uninstallDisabled?'disabled':''}>UNINSTALL</button></div>`}</article>`
  }).join('');
  $('#available-addon-list').innerHTML=availableAddons.map(addon=>{
   const reviewed=reviewedAddonRepositories.has(addon.id);

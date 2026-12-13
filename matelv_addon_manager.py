@@ -161,6 +161,16 @@ class MatelvAddonManager:
         visibility = manifest.get("visibility", "public")
         if visibility not in ("public", "private"):
             raise ValueError("invalid add-on visibility")
+        manual_release = manifest.get("manual_release")
+        if manual_release is not None:
+            if (not isinstance(manual_release, dict)
+                    or not SHA_RE.fullmatch(str(manual_release.get("revision", "")))
+                    or not isinstance(manual_release.get("notes"), list)
+                    or not 1 <= len(manual_release["notes"]) <= 6
+                    or any(not isinstance(note, str) or not note.strip() or len(note) > 240
+                           for note in manual_release["notes"])
+                    or any(action in manifest for action in ("install", "uninstall"))):
+                raise ValueError("invalid manual add-on release notes")
         dependencies = manifest.get("depends_on", [])
         if (not isinstance(dependencies, list)
                 or any(not isinstance(item, str) or not ADDON_ID_RE.fullmatch(item)
@@ -281,6 +291,10 @@ class MatelvAddonManager:
                 # environment variables its browser choices may control.
                 merged["visibility"] = registered.get("visibility", "public")
                 merged["install_options"] = registered.get("install_options", [])
+                if "manual_release" in registered:
+                    merged["manual_release"] = registered["manual_release"]
+                    merged.pop("install", None)
+                    merged.pop("uninstall", None)
                 manifest = self._validate_manifest(merged)
             manifests[manifest["id"]] = manifest
         return manifests
@@ -495,9 +509,10 @@ class MatelvAddonManager:
         }
         visible_manifests = [
             manifest for manifest in platform_manifests
-            if (manifest.get("visibility", "public") != "private"
-                or installed_by_id[manifest["id"]]
-                or self._has_scoped_repository_access(manifest["repository"]))
+            if (installed_by_id[manifest["id"]]
+                or (not manifest.get("manual_release")
+                    and (manifest.get("visibility", "public") != "private"
+                         or self._has_scoped_repository_access(manifest["repository"]))))
         ]
         current_by_id = {}
         for manifest in visible_manifests:
@@ -509,8 +524,9 @@ class MatelvAddonManager:
                 )
         remote_results = {}
         notes_by_id = {}
-        if check_remote and visible_manifests:
-            workers = min(2, len(visible_manifests))
+        remote_manifests = [manifest for manifest in visible_manifests if not manifest.get("manual_release")]
+        if check_remote and remote_manifests:
+            workers = min(2, len(remote_manifests))
             with ThreadPoolExecutor(max_workers=workers) as executor:
                 futures = {
                     executor.submit(
@@ -518,7 +534,7 @@ class MatelvAddonManager:
                         manifest["repository"],
                         checkouts.get(manifest["repository"].lower()),
                     ): manifest["repository"]
-                    for manifest in visible_manifests
+                    for manifest in remote_manifests
                 }
                 for future in as_completed(futures):
                     repository = futures[future]
@@ -553,7 +569,10 @@ class MatelvAddonManager:
             current = current_by_id.get(manifest["id"])
             latest = None
             error = ""
-            if check_remote:
+            manual_release = manifest.get("manual_release")
+            if manual_release:
+                latest = manual_release["revision"]
+            elif check_remote:
                 latest, error = remote_results.get(manifest["repository"].lower(), (None, "update check unavailable"))
             task = dict(self.tasks.get(manifest["id"], {"state": "idle", "message": "Ready"}))
             changes_url = ""
@@ -569,9 +588,13 @@ class MatelvAddonManager:
                 "current_revision": current[:12] if current else None,
                 "latest_revision": latest[:12] if latest else None,
                 "installed": installed,
-                "update_available": None if not installed or not current or not latest else current != latest,
+                "update_available": None if manual_release or not installed or not current or not latest else current != latest,
                 "check_error": error,
                 "update_notes": notes_by_id.get(manifest["id"], []),
+                "manual_release": ({
+                    "notes": manual_release["notes"],
+                    "url": "https://github.com/{}/commit/{}".format(manifest["repository"], latest),
+                } if manual_release else None),
                 "changes_url": changes_url,
                 "can_install": (not installed and not missing_dependencies
                                 and bool(manifest.get("install")) and bool(manifest.get("uninstall"))),
