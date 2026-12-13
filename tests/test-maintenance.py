@@ -50,6 +50,10 @@ class MaintenanceTests(unittest.TestCase):
         package.mkdir()
         installer = package / "install.sh"
         installer.write_text("#!/usr/bin/env bash\nprintf '%s\\n' \"$@\" > '{}'\n".format(self.marker), encoding="utf-8")
+        self.installed_config = self.root / "installed-config.json"
+        with installer.open("a", encoding="utf-8") as script:
+            script.write("if [ -f '{}' ]; then cp '{}' '{}'; fi\n".format(
+                self.installed_config, self.installed_config, self.root / "config.json"))
         installer.chmod(0o755)
         self.zip_path = self.root / "release.zip"
         with zipfile.ZipFile(self.zip_path, "w", zipfile.ZIP_DEFLATED) as archive:
@@ -70,6 +74,9 @@ class MaintenanceTests(unittest.TestCase):
             "installer": str(self.cached),
             "restart_service": "stargate-test.service",
         }), encoding="utf-8")
+        updated = json.loads(self.config_path.read_text(encoding="utf-8"))
+        updated["version"] = "1.5.30"
+        self.installed_config.write_text(json.dumps(updated), encoding="utf-8")
         release = {"version": "1.5.30", "zip_name": "release.zip", "zip_url": "zip", "sha_url": "sha", "release_url": "https://example.invalid"}
         self.controller = TestController(self.config_path, release, {"zip": self.zip_path, "sha": self.sha_path})
 
@@ -107,6 +114,14 @@ class MaintenanceTests(unittest.TestCase):
         self.assertEqual(self.controller.task["target_version"], "1.5.30")
         args = self.marker.read_text(encoding="utf-8").splitlines()
         self.assertEqual(args, ["--platform", "v4", "--target", "/tmp/example-web", "--replace", "standalone"])
+
+    def test_update_fails_when_installer_records_the_old_version(self):
+        self.installed_config.unlink()
+        result = self.controller.start_update(Handler())
+        self.assertTrue(result["success"])
+        self.wait()
+        self.assertEqual(self.controller.task["state"], "failed")
+        self.assertIn("installer recorded version 1.2.9 instead of 1.5.30", self.controller.task["message"])
 
     def test_update_does_not_start_while_another_operation_holds_the_lock(self):
         self.assertTrue(self.controller.operation_lock.acquire(blocking=False))

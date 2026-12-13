@@ -22,6 +22,9 @@ EOF
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 note() { printf '%s\n' "$*"; }
 
+ARCHIVE_VERSION="$(tr -d '[:space:]' < "$SCRIPT_DIR/VERSION")"
+[[ "$ARCHIVE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die 'invalid VERSION'
+
 while (($#)); do
   case "$1" in
     --target) (($# >= 2)) || die '--target needs a path'; TARGET="$2"; shift 2 ;;
@@ -188,19 +191,19 @@ cp -a "$ADDON_MANAGER" "$MANAGED/matelv_addon_manager.py"
 cp -a "$ADDON_REGISTRY" "$MANAGED/matelv_addons.json"
 updater="$STATE/updater"
 mkdir -p "$updater"
-for file in install.sh install-v3.sh install-v4.sh patch_v3_main.py patch_v4_web_server.py patch_address_book_routes.py patch_navigation_links.py build_navigation.py stellar_archive_bridge.py stellar_archive_maintenance.py matelv_addon_manager.py matelv_addons.json validate_python_sources.py; do
+for file in VERSION install.sh install-v3.sh install-v4.sh patch_v3_main.py patch_v4_web_server.py patch_address_book_routes.py patch_navigation_links.py build_navigation.py stellar_archive_bridge.py stellar_archive_maintenance.py matelv_addon_manager.py matelv_addons.json validate_python_sources.py; do
   [[ -f "$SCRIPT_DIR/$file" ]] && cp -a "$SCRIPT_DIR/$file" "$updater/$file"
 done
 chmod 755 "$updater/install.sh" "$updater/install-v3.sh" "$updater/install-v4.sh"
 cat > "$MAINTENANCE_CONFIG" <<EOF
-{"version":"1.5.45","platform":"v3","target":"$TARGET","repository":"matelv-x/Stellar-Archive","installer":"$updater/install.sh","restart_service":"$RESTART_SERVICE","catalogue_manifest_url":"https://raw.githubusercontent.com/matelv-x/Stellar-Archive/catalogue-release/catalogue/manifest.json","catalogue_signature_url":"https://raw.githubusercontent.com/matelv-x/Stellar-Archive/catalogue-release/catalogue/manifest.sig","catalogue_base_url":"https://raw.githubusercontent.com/matelv-x/Stellar-Archive/catalogue-release/"}
+{"version":"$ARCHIVE_VERSION","platform":"v3","target":"$TARGET","repository":"matelv-x/Stellar-Archive","installer":"$updater/install.sh","restart_service":"$RESTART_SERVICE","catalogue_manifest_url":"https://raw.githubusercontent.com/matelv-x/Stellar-Archive/catalogue-release/catalogue/manifest.json","catalogue_signature_url":"https://raw.githubusercontent.com/matelv-x/Stellar-Archive/catalogue-release/catalogue/manifest.sig","catalogue_base_url":"https://raw.githubusercontent.com/matelv-x/Stellar-Archive/catalogue-release/"}
 EOF
 chmod 644 "$MAINTENANCE_CONFIG"
-printf '1.5.45\n' > "$STATE/version"
+printf '%s\n' "$ARCHIVE_VERSION" > "$STATE/version"
 
 host_name="$(hostname -s 2>/dev/null || true)"
 host_ip="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"
-note 'Installed Stellar Archive 1.5.45 for SG1_v3.'
+note "Installed Stellar Archive $ARCHIVE_VERSION for SG1_v3."
 [[ -n "$host_ip" ]] && note "LAN URL after restart: http://$host_ip/stellar-archive/"
 [[ -n "$host_name" ]] && note "Local-name URL after restart: http://$host_name.local/stellar-archive/"
 note "Safety backup: $backup"

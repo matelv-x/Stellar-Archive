@@ -209,7 +209,7 @@ class StellarArchiveMaintenance:
     def _read_limited_bytes(url, limit, accept="application/octet-stream"):
         request = urllib.request.Request(url, headers={
             "Accept": accept,
-            "User-Agent": "Stellar-Archive-Catalogue/1.5.45",
+            "User-Agent": "Stellar-Archive-Catalogue/1.5.47",
         })
         with urllib.request.urlopen(request, timeout=20) as response:
             content = response.read(limit + 1)
@@ -309,7 +309,7 @@ class StellarArchiveMaintenance:
     def _download_catalogue_file(url, destination, expected_size, expected_sha):
         request = urllib.request.Request(url, headers={
             "Accept-Encoding": "identity",
-            "User-Agent": "Stellar-Archive-Catalogue/1.5.45",
+            "User-Agent": "Stellar-Archive-Catalogue/1.5.47",
         })
         digest = hashlib.sha256()
         total = 0
@@ -630,7 +630,7 @@ class StellarArchiveMaintenance:
     def _download_request(url, byte_range=None):
         headers = {
             "Accept-Encoding": "identity",
-            "User-Agent": "Stellar-Archive-Updater/1.5.45",
+            "User-Agent": "Stellar-Archive-Updater/1.5.47",
         }
         if byte_range:
             headers["Range"] = "bytes={}-{}".format(*byte_range)
@@ -806,6 +806,10 @@ class StellarArchiveMaintenance:
             result = subprocess.run(self._installer_command(installers[0], config), capture_output=True, text=True, timeout=900)
             if result.returncode:
                 raise RuntimeError("installer failed: {}".format((result.stderr or result.stdout)[-1200:]))
+            installed_version = self.config()["version"]
+            if installed_version != release["version"]:
+                raise RuntimeError("installer recorded version {} instead of {}".format(
+                    installed_version, release["version"]))
             self.task = {
                 "state": "complete",
                 "action": "update",
