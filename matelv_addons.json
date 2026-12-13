@@ -99,6 +99,8 @@
           }
         ]
       },
+      "update_only": true,
+      "install": {"argv": ["./install.sh", "{sg1_root}"], "timeout": 900},
       "manual_release": {
         "revision": "bf1b7eca18db1620e0bd16cb339f1bc818578dce",
         "notes": [

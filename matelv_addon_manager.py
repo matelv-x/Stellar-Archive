@@ -161,6 +161,10 @@ class MatelvAddonManager:
         visibility = manifest.get("visibility", "public")
         if visibility not in ("public", "private"):
             raise ValueError("invalid add-on visibility")
+        update_only = manifest.get("update_only", False)
+        if not isinstance(update_only, bool) or (update_only and (
+                visibility != "private" or not manifest.get("install") or manifest.get("uninstall"))):
+            raise ValueError("invalid update-only add-on manifest")
         manual_release = manifest.get("manual_release")
         if manual_release is not None:
             if (not isinstance(manual_release, dict)
@@ -169,7 +173,7 @@ class MatelvAddonManager:
                     or not 1 <= len(manual_release["notes"]) <= 6
                     or any(not isinstance(note, str) or not note.strip() or len(note) > 240
                            for note in manual_release["notes"])
-                    or any(action in manifest for action in ("install", "uninstall"))):
+                    or (not update_only and any(action in manifest for action in ("install", "uninstall")))):
                 raise ValueError("invalid manual add-on release notes")
         dependencies = manifest.get("depends_on", [])
         if (not isinstance(dependencies, list)
@@ -282,6 +286,9 @@ class MatelvAddonManager:
             if manifest["repository"].lower() != repository_key:
                 continue
             registered = manifests.get(manifest["id"])
+            # Update-only permissions and their installer are controlled by the shipped registry.
+            if (registered or {}).get("update_only") or manifest.get("update_only"):
+                continue
             if registered:
                 merged = dict(registered)
                 merged.update(manifest)
@@ -473,24 +480,43 @@ class MatelvAddonManager:
         self.remote_cache[repository.lower()] = (now, revision, error)
         return revision, error
 
+    def _private_update_notes(self, manifest, revision):
+        origin, transport_env = self._repository_transport(manifest["repository"], None)
+        if not transport_env:
+            return None
+        with tempfile.TemporaryDirectory(prefix="matelv-addon-notes-") as directory:
+            clone = self._run(["git", "clone", "--depth", "1", "--filter=blob:none",
+                               "--no-checkout", origin, directory], timeout=20, env=transport_env)
+            if clone.returncode:
+                return None
+            head = self._run(["git", "rev-parse", "HEAD"], cwd=directory, timeout=5)
+            if head.returncode or head.stdout.strip() != revision:
+                return None
+            data = self._run(["git", "show", "HEAD:stargate-addon.json"], cwd=directory,
+                             timeout=10, env=transport_env)
+            return json.loads(data.stdout) if data.returncode == 0 and len(data.stdout) <= 32768 else None
+
     def _update_notes(self, manifest, revision):
         repository = manifest["repository"]
         cached = self.update_notes_cache.get(repository)
         if cached and cached[0] == revision and time.monotonic() - cached[1] < 300:
             return cached[2]
         notes = []
-        if (manifest.get("visibility", "public") == "public"
-                and self._repo_from_remote("https://github.com/{}.git".format(repository)) == repository):
-            url = "https://raw.githubusercontent.com/{}/{}/stargate-addon.json".format(repository, revision)
+        if self._repo_from_remote("https://github.com/{}.git".format(repository)) == repository:
             try:
-                with urlopen(url, timeout=3) as response:
-                    data = json.loads(response.read(32769))
+                data = None
+                if manifest.get("visibility", "public") == "public":
+                    url = "https://raw.githubusercontent.com/{}/{}/stargate-addon.json".format(repository, revision)
+                    with urlopen(url, timeout=3) as response:
+                        data = json.loads(response.read(32769))
+                elif manifest.get("update_only"):
+                    data = self._private_update_notes(manifest, revision)
                 if (isinstance(data, dict) and data.get("id") == manifest["id"]
                         and data.get("repository", "").lower() == repository.lower()
                         and isinstance(data.get("update_notes"), list)):
                     notes = [note.strip()[:240] for note in data["update_notes"][:6]
                              if isinstance(note, str) and note.strip()]
-            except (OSError, ValueError, TypeError, AttributeError):
+            except (OSError, ValueError, TypeError, AttributeError, subprocess.TimeoutExpired):
                 pass
         self.update_notes_cache[repository] = (revision, time.monotonic(), notes)
         return notes
@@ -524,7 +550,13 @@ class MatelvAddonManager:
                 )
         remote_results = {}
         notes_by_id = {}
-        remote_manifests = [manifest for manifest in visible_manifests if not manifest.get("manual_release")]
+        update_enabled = {
+            manifest["id"]: bool(manifest.get("update_only") and installed_by_id[manifest["id"]]
+                                 and self._has_scoped_repository_access(manifest["repository"]))
+            for manifest in visible_manifests
+        }
+        remote_manifests = [manifest for manifest in visible_manifests
+                            if not manifest.get("manual_release") or update_enabled[manifest["id"]]]
         if check_remote and remote_manifests:
             workers = min(2, len(remote_manifests))
             with ThreadPoolExecutor(max_workers=workers) as executor:
@@ -569,7 +601,7 @@ class MatelvAddonManager:
             current = current_by_id.get(manifest["id"])
             latest = None
             error = ""
-            manual_release = manifest.get("manual_release")
+            manual_release = None if update_enabled[manifest["id"]] else manifest.get("manual_release")
             if manual_release:
                 latest = manual_release["revision"]
             elif check_remote:
@@ -598,7 +630,8 @@ class MatelvAddonManager:
                 "changes_url": changes_url,
                 "can_install": (not installed and not missing_dependencies
                                 and bool(manifest.get("install")) and bool(manifest.get("uninstall"))),
-                "can_update": installed and not missing_dependencies and bool(manifest.get("install")),
+                "can_update": (installed and not missing_dependencies and bool(manifest.get("install"))
+                               and (not manifest.get("update_only") or update_enabled[manifest["id"]])),
                 "can_uninstall": (installed and not installed_dependents
                                   and bool(manifest.get("uninstall"))),
                 "depends_on": list(manifest.get("depends_on", [])),
@@ -694,6 +727,8 @@ class MatelvAddonManager:
             if not manifest or context["platform"] not in manifest["platforms"]:
                 raise ValueError("unknown add-on")
             installed = self._is_installed(manifest, context)
+            if manifest.get("update_only") and action != "update":
+                raise ValueError("only updates are supported for this add-on")
             if (manifest.get("visibility", "public") == "private"
                     and action in ("install", "update")
                     and not self._has_scoped_repository_access(manifest["repository"])):
@@ -941,10 +976,20 @@ class MatelvAddonManager:
             remote_manifest = self._validate_manifest(json.loads(remote_manifest_path.read_text(encoding="utf-8")))
             if remote_manifest.get("maintenance_contract") != 1:
                 raise RuntimeError("the repository maintenance contract is unsupported")
-            if remote_manifest.get("uninstall_contract") != 2:
+            update_only = action == "update" and manifest.get("update_only") and manifest["visibility"] == "private"
+            if not update_only and remote_manifest.get("uninstall_contract") != 2:
                 raise RuntimeError("the repository has no verified surgical uninstall contract")
             if remote_manifest["id"] != manifest["id"] or remote_manifest["repository"].lower() != manifest["repository"].lower():
                 raise RuntimeError("remote add-on manifest identity mismatch")
+            if update_only:
+                current = self._state().get(addon_id, {}).get("revision")
+                if current == verified_revision:
+                    self.tasks[addon_id] = {
+                        "state": "complete", "action": action, "phase": "complete",
+                        "progress": 100, "message": "Add-on is already up to date.",
+                    }
+                    return
+                remote_manifest["install"] = manifest["install"]
             for inherited_key in ("detect", "archive_integration_files"):
                 if inherited_key not in remote_manifest and inherited_key in manifest:
                     remote_manifest[inherited_key] = manifest[inherited_key]
