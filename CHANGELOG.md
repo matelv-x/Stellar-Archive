@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.46
+
+- Shows the published incoming DHD glyph changes in Maintenance on gates
+  with the private Extended Incoming Wormhole add-on installed. Installation
+  is handled by that add-on's installer.
+- Add-on updates for SG1 Iris Lights include notes on clearing the four
+  red LEDs after an incomplete incoming dial.
+
 ## 1.5.45
 
 - Show release notes next to available Stellar Archive and add-on updates.

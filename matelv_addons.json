@@ -84,6 +84,31 @@
     },
     {
       "maintenance_contract": 1,
+      "id": "extended-incoming-wormhole",
+      "name": "Extended Incoming Wormhole",
+      "repository": "matelv-x/Extended-Incoming-Wormhole",
+      "visibility": "private",
+      "platforms": [
+        "v4"
+      ],
+      "detect": {
+        "all": [
+          {
+            "path": "classes/StargateMilkyWay/stargate.py",
+            "contains": "def _prepare_random_dhd_sequence("
+          }
+        ]
+      },
+      "manual_release": {
+        "revision": "bf1b7eca18db1620e0bd16cb339f1bc818578dce",
+        "notes": [
+          "Incoming dialing lights only the symbols received and locked so far. An incomplete address no longer lights a full set.",
+          "The center lights when the connection is established. Extended incoming simulation keeps its decorative sequence."
+        ]
+      }
+    },
+    {
+      "maintenance_contract": 1,
       "uninstall_contract": 2,
       "id": "fan113-home",
       "name": "FAN113 Home",

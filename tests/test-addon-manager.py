@@ -148,6 +148,25 @@ class AddonManagerTests(unittest.TestCase):
             )
         self.assertEqual(self.manager.list_addons(check_remote=False)["addons"][0]["update_notes"], [])
 
+    def test_private_manual_release_notes_require_install_and_no_remote_request(self):
+        registry = json.loads(self.registry.read_text())
+        manifest = registry["addons"][0]
+        manifest["visibility"] = "private"
+        manifest["manual_release"] = {"revision": "a" * 40, "notes": ["Show the received glyphs"]}
+        del manifest["install"], manifest["uninstall"]
+        self.registry.write_text(json.dumps(registry))
+        with mock.patch.object(self.manager, "_remote_revision") as remote:
+            item = self.manager.list_addons()["addons"][0]
+            self.assertIsNone(item["update_available"])
+            self.assertFalse(item["can_update"])
+            self.assertFalse(item["can_uninstall"])
+            self.assertEqual(item["manual_release"]["notes"], ["Show the received glyphs"])
+            self.assertTrue(item["manual_release"]["url"].endswith("/commit/" + "a" * 40))
+            (self.web / "example.js").unlink()
+            self.assertEqual(self.manager.list_addons()["addons"], [])
+            self.assertEqual(self.manager.list_addons()["available"], [])
+            remote.assert_not_called()
+
     def test_missing_update_notes_keep_the_update_link(self):
         with mock.patch.object(self.manager, "_remote_revision", return_value=("a" * 40, "")), \
                 mock.patch("matelv_addon_manager.urlopen", side_effect=OSError("unavailable")):
