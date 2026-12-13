@@ -167,6 +167,75 @@ class AddonManagerTests(unittest.TestCase):
             self.assertEqual(self.manager.list_addons()["available"], [])
             remote.assert_not_called()
 
+    def configure_private_update_only(self):
+        registry = json.loads(self.registry.read_text())
+        manifest = registry["addons"][0]
+        manifest.update(visibility="private", update_only=True, archive_integration_files=[],
+            manual_release={"revision": "a"*40, "notes": ["published"]})
+        manifest.pop("uninstall")
+        self.registry.write_text(json.dumps(registry))
+        self.manager._write_state({"example-addon": {"revision": "a"*40}})
+        return manifest
+
+    def test_authorized_private_update_offer(self):
+        self.configure_private_update_only()
+        with mock.patch.object(self.manager, "_remote_revision", return_value=("b"*40, "")) as remote:
+            result = self.manager.list_addons()["addons"][0]
+            self.assertFalse(result["can_update"])
+            self.assertIsNone(result["update_available"])
+            remote.assert_not_called()
+            self.scoped_identity()
+            with mock.patch.object(self.manager, "_update_notes", return_value=["next change"]):
+                result = self.manager.list_addons()["addons"][0]
+            self.assertTrue(result["can_update"] and result["update_available"])
+            self.assertFalse(result["can_uninstall"] or result["can_install"])
+            self.assertIsNone(result["manual_release"])
+            self.assertEqual(result["update_notes"], ["next change"])
+
+    def test_update_only_uses_trusted_command_and_current_revision_is_noop(self):
+        manifest = self.configure_private_update_only()
+        self.scoped_identity()
+        origin = "git@github.com:matelv-x/Example-Addon.git"
+        checkout = self.home / "Example-Addon"
+        marker = self.home / "updated"
+        (checkout / "stargate-addon.json").write_text(json.dumps({
+            "id": manifest["id"], "repository": manifest["repository"], "name": "Example",
+            "platforms": ["v4"], "maintenance_contract": 1,
+        }))
+        (checkout / "install.sh").write_text(f"#!/bin/sh\nprintf update >> '{marker}'\n")
+        subprocess.run(["git", "-C", str(checkout), "add", "."], check=True)
+        subprocess.run(["git", "-C", str(checkout), "commit", "-qm", "test update"], check=True)
+        rev = subprocess.check_output(["git", "-C", str(checkout), "rev-parse", "HEAD"], text=True).strip()
+        normal_run = self.manager._run
+
+        def local_clone(command, **kwargs):
+            if command[:2] == ["git", "clone"] and command[-2] == origin:
+                destination = command[-1]
+                result = normal_run(["git", "clone", str(checkout), destination], **kwargs)
+                subprocess.run(["git", "-C", destination, "remote", "set-url", "origin", origin], check=True)
+                return result
+            return normal_run(command, **kwargs)
+
+        with mock.patch.object(self.manager, "_run", side_effect=local_clone):
+            manifest = self.manager._registry()["example-addon"]
+            self.manager._run_action("example-addon", "update", manifest, self.manager.config(), None)
+            self.assertEqual(self.manager.tasks["example-addon"]["state"], "complete", self.manager.tasks)
+            self.assertEqual(self.manager._state()["example-addon"]["revision"], rev)
+            self.manager._run_action("example-addon", "update", manifest, self.manager.config(), None)
+            self.assertEqual(self.manager.tasks["example-addon"]["message"], "Add-on is already up to date.")
+        self.assertEqual(marker.read_text(), "update")
+
+    def test_update_only_checkout_cannot_override_registered_repo_or_command(self):
+        registered = self.configure_private_update_only()
+        checkout = self.home / "Example-Addon"
+        path = checkout / "stargate-addon.json"
+        manifest = json.loads(path.read_text())
+        manifest["repository"] = "matelv-x/Other-Addon"
+        manifest["install"] = {"argv": ["./unexpected.sh"]}
+        path.write_text(json.dumps(manifest))
+        result = self.manager._manifests({"matelv-x/other-addon": {"path": checkout}})
+        self.assertEqual(result["example-addon"], registered)
+
     def test_missing_update_notes_keep_the_update_link(self):
         with mock.patch.object(self.manager, "_remote_revision", return_value=("a" * 40, "")), \
                 mock.patch("matelv_addon_manager.urlopen", side_effect=OSError("unavailable")):

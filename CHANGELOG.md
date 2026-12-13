@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.48
+
+- Keeps Extended Incoming Wormhole update support across Archive upgrades.
+- Checks the private repo using the gate's repository-specific read-only SSH
+  key and displays notes for the exact available revision.
+- The Archive updater applies updates to existing installations. Installation
+  and removal of this private add-on remain manual.
+
 ## 1.5.47
 
 - Uses the packaged release version in both SG1 installers. This fixes the
