@@ -11,6 +11,7 @@ from __future__ import print_function
 import json
 import os
 import re
+import signal
 import shlex
 import shutil
 import subprocess
@@ -249,6 +250,21 @@ class MatelvAddonManager:
         process_env.update({"GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C"})
         if env:
             process_env.update(env)
+        if os.name == "posix" and command[:1] == ["git"]:
+            # A timed-out Git parent can leave its SSH transfer alive.
+            with subprocess.Popen(command, cwd=str(cwd) if cwd else None,
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                  text=True, env=process_env, start_new_session=True) as proc:
+                try:
+                    out, err = proc.communicate(timeout=timeout)
+                except subprocess.TimeoutExpired:
+                    try:
+                        os.killpg(proc.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                    proc.communicate()
+                    raise
+                return subprocess.CompletedProcess(command, proc.returncode, out, err)
         return subprocess.run(
             command,
             cwd=str(cwd) if cwd else None,
@@ -509,7 +525,7 @@ class MatelvAddonManager:
                     url = "https://raw.githubusercontent.com/{}/{}/stargate-addon.json".format(repository, revision)
                     with urlopen(url, timeout=3) as response:
                         data = json.loads(response.read(32769))
-                elif manifest.get("update_only"):
+                elif manifest.get("visibility") == "private" and not manifest.get("manual_release"):
                     data = self._private_update_notes(manifest, revision)
                 if (isinstance(data, dict) and data.get("id") == manifest["id"]
                         and data.get("repository", "").lower() == repository.lower()
@@ -907,6 +923,40 @@ class MatelvAddonManager:
             self._refresh_archive_managed_pages(context, package["manifest"])
         return failures
 
+    def _staged_home(self, context, manifest, checkout, origin, destination):
+        # Never accept a staged tree based on a local label alone.
+        if manifest["repository"] != "matelv-x/FAN113-Home":
+            return None
+        directory = context["home_root"] / "sg1-backups/stellar-home-download"
+        # The staging directory opts this gate into LAN-only delivery of the scene.
+        # Other gates keep their existing GitHub download workflow.
+        if not directory.exists() and not directory.is_symlink():
+            return None
+        if directory.is_symlink() or not directory.is_dir():
+            raise RuntimeError("FAN113 Home staging must be a local directory.")
+        bundle = directory / "home.bundle"
+        if not bundle.is_file() or bundle.is_symlink():
+            raise RuntimeError("Stage a verified FAN113 Home bundle on the gate before starting maintenance.")
+        repository = manifest["repository"]
+        self.remote_cache.pop(repository.lower(), None)
+        latest, error = self._remote_revision(repository, checkout)
+        if not latest or error:
+            raise RuntimeError("Cannot confirm the staged FAN113 Home revision on GitHub. Please retry.")
+        refs = self._run(["git", "bundle", "list-heads", str(bundle), "refs/heads/main"], timeout=10)
+        if refs.returncode or refs.stdout.split() != [latest, "refs/heads/main"]:
+            raise RuntimeError("The staged FAN113 Home bundle does not match the current GitHub revision.")
+        result = self._run(["git", "-c", "fetch.fsckObjects=true", "clone", "--no-checkout",
+                            "--branch", "main", str(bundle), str(destination)], timeout=120)
+        if result.returncode:
+            raise RuntimeError("Could not verify the staged FAN113 Home package")
+        head = self._run(["git", "rev-parse", "HEAD"], cwd=destination, timeout=10)
+        if head.returncode or head.stdout.strip() != latest:
+            raise RuntimeError("Staged revision changed during verification")
+        result = self._run(["git", "checkout", "--detach", latest], cwd=destination, timeout=60)
+        if result.returncode:
+            raise RuntimeError("Could not prepare the staged FAN113 Home revision")
+        return self._run(["git", "remote", "set-url", "origin", origin], cwd=destination, timeout=5)
+
     def _run_action(self, addon_id, action, manifest, context, checkout,
                     operation_acquired=False, option_env=None):
         temp = None
@@ -949,11 +999,17 @@ class MatelvAddonManager:
                         if action == "uninstall" else "Downloading repository"
                     ),
                 }
-                cloned = self._run(
-                    ["git", "clone", "--depth", "1", origin, str(clone)],
-                    timeout=180,
-                    env=transport_env,
-                )
+                cloned = None
+                if addon_id == "fan113-home":
+                    self.tasks[addon_id]["message"] = "Checking FAN113 Home package against GitHub"
+                    cloned = self._staged_home(context, manifest, checkout, origin, clone)
+                if cloned is None:
+                    self.tasks[addon_id]["message"] = "Downloading repository"
+                    cloned = self._run(
+                        ["git", "clone", "--depth", "1", origin, str(clone)],
+                        timeout=180,
+                        env=transport_env,
+                    )
             if cloned.returncode:
                 raise RuntimeError("repository download failed: {}".format((cloned.stderr or cloned.stdout)[-600:]))
             self.tasks[addon_id] = {

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.49
+
+- Use a GitHub-verified local FAN113 Home bundle on gates configured for local staging. Reject an outdated or missing bundle before starting a large network transfer.
+- End the whole Git process group on timeout so a cancelled clone cannot leave its SSH transfer running.
+- Read update notes for authorized private add-ons without changing repository access rules.
+
 ## 1.5.48
 
 - Keeps Extended Incoming Wormhole update support across Archive upgrades.

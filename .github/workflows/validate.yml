@@ -36,6 +36,7 @@ jobs:
         run: |
           PYTHONPATH=. python3 tests/test-maintenance.py
           PYTHONPATH=. python3 tests/test-addon-manager.py
+          PYTHONPATH=. python3 tests/test-fan113-download-policy.py
           PYTHONPATH=. python3 tests/test-catalogue-content.py
           PYTHONPATH=. python3 tests/test-archive-image-builder.py
       - name: Run installer validation

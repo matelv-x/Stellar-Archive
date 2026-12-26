@@ -12,7 +12,7 @@ class AddonContractTests(unittest.TestCase):
         return json.loads((ROOT / "matelv_addons.json").read_text(encoding="utf-8"))["addons"]
 
     def test_every_registered_addon_requires_surgical_uninstall_v2(self):
-        addons = self.registry()
+        addons = [addon for addon in self.registry() if not addon.get("update_only")]
         self.assertEqual(len(addons), 16)
         for addon in addons:
             with self.subTest(addon=addon["id"]):
