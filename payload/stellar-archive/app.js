@@ -638,7 +638,7 @@ async function maintenanceRequest(url,options={},allowEmpty=false){
 const automaticUpdateInterval=6*60*60*1000;
 const automaticUpdateCacheKey='stellar-archive-update-check-v2';
 const dismissedUpdateStorageKey='stellar-archive-dismissed-update-v1';
-const installedArchiveVersion='1.5.49';
+const installedArchiveVersion='1.5.50';
 let automaticUpdateSummary=null;
 let automaticAddonPayload=null;
 let addonsLastCheckedAt=0;
@@ -741,6 +741,7 @@ $('#update-notice-close').addEventListener('click',()=>{
 });
 function setMaintenanceBusy(busy,message){
  $('#check-archive-update').disabled=busy;
+ $('#update-archive-local').disabled=busy;
  $('#uninstall-archive').disabled=busy;
  if(message)$('#maintenance-status').textContent=message;
 }
@@ -1159,6 +1160,24 @@ $('#check-archive-update').addEventListener('click',async()=>{
    }catch(error){setMaintenanceBusy(false,`Update failed: ${error.message}`);failAddonProgress(error.message)}
   },()=>setMaintenanceBusy(false,'Update cancelled.'));
  }catch(error){setMaintenanceBusy(false,`Update check failed: ${error.message}`);failAddonProgress(error.message)}
+});
+$('#update-archive-local').addEventListener('click',()=>{
+ confirmSystemAction({
+  title:'UPDATE FROM LOCAL ZIP',
+  question:'Use the official ZIP and its matching .sha256 staged by an administrator in /var/lib/stellar-archive/local-releases?',
+  label:'UPDATE'
+ },async()=>{
+  setMaintenanceBusy(true,'Checking the local package…');
+  showAddonProgress({id:'stellar-archive',name:'STELLAR ARCHIVE · LOCAL ZIP',restart_required:true},'update');
+  try{
+   const result=await maintenanceRequest('/stargate/do/stellar_archive_update_local',{
+    method:'POST',headers:{'Content-Type':'application/json'},body:'{}'
+   });
+   updateAddonProgress(result.task);
+   if(result.task?.state==='running') pollMaintenance();
+   else { setMaintenanceBusy(false,result.message); $('#addon-progress-overlay').hidden=true; addonProgressContext=null; }
+  }catch(error){setMaintenanceBusy(false,error.message);failAddonProgress(error.message)}
+ });
 });
 $('#uninstall-archive').addEventListener('click',()=>{
  confirmSystemAction({

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.50
+
+- Install an official Stellar Archive update from a locally staged universal ZIP and its published SHA-256. The normal HTTPS update continues to follow the system network configuration.
+- Reject mismatched checksums and downgrades before the local installer starts.
+- Recognize the gate-status hook on clean SG1 v4 RC4 when LAN Discovery is absent.
+
 ## 1.5.49
 
 - Use a GitHub-verified local FAN113 Home bundle on gates configured for local staging. Reject an outdated or missing bundle before starting a large network transfer.

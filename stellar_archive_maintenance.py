@@ -7,6 +7,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import tempfile
 import threading
@@ -26,6 +27,8 @@ VERSION_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
 SHA_RE = re.compile(r"\b([0-9a-fA-F]{64})\b")
 CONTENT_RANGE_RE = re.compile(r"^bytes (\d+)-(\d+)/(\d+)$")
 SERVICE_RE = re.compile(r"^[A-Za-z0-9_.@-]+\.service$")
+LOCAL_RELEASE_DIRECTORY = Path("/var/lib/stellar-archive/local-releases")
+LOCAL_ZIP_RE = re.compile(r"sg1_v3_v4_stellar_archive_universal_([0-9]+\.[0-9]+\.[0-9]+)\.zip")
 MAX_PACKAGE_BYTES = 300 * 1024 * 1024
 PARALLEL_DOWNLOAD_MIN_BYTES = 8 * 1024 * 1024
 PARALLEL_DOWNLOAD_WORKERS = 4
@@ -516,7 +519,45 @@ class StellarArchiveMaintenance:
             return True
         return content_type == "application/json"
 
-    def start_update(self, handler):
+    def local_release(self):
+        directory = LOCAL_RELEASE_DIRECTORY
+        for path in (directory.parent, directory):
+            try:
+                info = path.lstat()
+            except FileNotFoundError:
+                raise ValueError("Stage the official ZIP and its .sha256 in /var/lib/stellar-archive/local-releases, then retry.") from None
+            if not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
+                raise ValueError("The local release directory must be owned by root and protected from other writers.")
+        candidates = []
+        for path in directory.iterdir():
+            match = LOCAL_ZIP_RE.fullmatch(path.name)
+            if match and path.with_suffix(".zip.sha256").is_file():
+                candidates.append((self.version_tuple(match[1]), match[1], path))
+        if not candidates:
+            raise ValueError("No official ZIP with its matching .sha256 was found in the local release directory.")
+        _, version, path = max(candidates)
+        return {"version": version, "zip_name": path.name, "local_zip": path, "release_url": ""}
+
+    @staticmethod
+    def _copy_local_release_file(source, destination, limit):
+        with os.fdopen(os.open(source, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as original:
+            info = os.fstat(original.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
+                raise ValueError("Local release files must be regular files owned by root and protected from other writers.")
+            if not 0 < info.st_size <= limit:
+                raise ValueError("Local release file is empty or exceeds its size limit.")
+            with open(destination, "xb") as copy:
+                remaining = limit
+                while True:
+                    chunk = original.read(min(remaining + 1, 1024 * 1024))
+                    if not chunk:
+                        break
+                    remaining -= len(chunk)
+                    if remaining < 0:
+                        raise ValueError("Local release file exceeds its size limit.")
+                    copy.write(chunk)
+
+    def start_update(self, handler, *, local=False):
         if not self.same_origin(handler):
             return {"success": False, "message": "same-origin request required"}
         with self.lock:
@@ -525,7 +566,7 @@ class StellarArchiveMaintenance:
             if not self.operation_lock.acquire(blocking=False):
                 return {"success": False, "message": "another maintenance operation is already running", "task": dict(self.task)}
             try:
-                release = self.latest_release()
+                release = self.local_release() if local else self.latest_release()
                 config = self.config()
                 if self.version_tuple(release["version"]) <= self.version_tuple(config["version"]):
                     self.operation_lock.release()
@@ -537,7 +578,7 @@ class StellarArchiveMaintenance:
                     "progress": 5,
                     "target_version": release["version"],
                     "release_url": release["release_url"],
-                    "message": "Downloading {}".format(release["version"]),
+                    "message": ("Reading local package" if local else "Downloading") + " " + release["version"],
                 }
                 thread = threading.Thread(
                     target=self._run_update,
@@ -547,9 +588,11 @@ class StellarArchiveMaintenance:
                 thread.daemon = True
                 thread.start()
                 return {"success": True, "message": "Update started", "task": dict(self.task)}
-            except Exception:
+            except Exception as error:
                 self.task = {"state": "idle", "message": "Ready"}
                 self.operation_lock.release()
+                if local and isinstance(error, (OSError, ValueError)):
+                    return {"success": False, "message": str(error)}
                 raise
 
     def start_uninstall(self, handler):
@@ -781,19 +824,31 @@ class StellarArchiveMaintenance:
             temp = tempfile.mkdtemp(prefix="stellar-archive-update-")
             zip_path = os.path.join(temp, release["zip_name"])
             sha_path = zip_path + ".sha256"
-            self._download(
-                release["zip_url"],
-                zip_path,
-                progress_range=(5, 68),
-                message="Downloading {}".format(release["version"]),
-            )
-            self._set_update_progress("download", 70, "Downloading checksum")
-            self._download(release["sha_url"], sha_path)
+            local_zip = release.get("local_zip")
+            if local_zip:
+                self._copy_local_release_file(local_zip, zip_path, MAX_PACKAGE_BYTES)
+                self._copy_local_release_file(local_zip.with_suffix(".zip.sha256"), sha_path, 4096)
+            else:
+                self._download(
+                    release["zip_url"], zip_path, progress_range=(5, 68),
+                    message="Downloading {}".format(release["version"]),
+                )
+                self._set_update_progress("download", 70, "Downloading checksum")
+                self._download(release["sha_url"], sha_path)
             self._set_update_progress("verify", 74, "Verifying release checksum")
-            checksum_text = Path(sha_path).read_text(encoding="utf-8")
-            match = SHA_RE.search(checksum_text)
-            if not match or self._sha256(zip_path).lower() != match.group(1).lower():
+            with open(sha_path, "rb") as checksum:
+                fields = checksum.read(4097).decode("ascii").split()
+            if (len(fields) != 2 or fields[1].lstrip("*") != release["zip_name"]
+                    or not SHA_RE.fullmatch(fields[0]) or self._sha256(zip_path).lower() != fields[0].lower()):
                 raise ValueError("release SHA-256 verification failed")
+            if local_zip:
+                with zipfile.ZipFile(zip_path) as package:
+                    root = "sg1-v3-v4-stellar-archive-universal-v" + release["version"]
+                    version = package.getinfo(root + "/VERSION")
+                    if (version.file_size > 32 or package.read(version).decode("ascii").strip() != release["version"]
+                            or sum(item.file_size for item in package.infolist()) > 1024**3
+                            or any(not item.filename.startswith(root + "/") for item in package.infolist())):
+                        raise ValueError("Local ZIP does not match the expected version or package layout.")
             self._set_update_progress("verify", 82, "Verifying and extracting the release")
             extract_root = os.path.join(temp, "extracted")
             self._safe_extract(zip_path, extract_root)

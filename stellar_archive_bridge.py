@@ -98,6 +98,9 @@ class StellarArchiveBridge:
 
             def do_POST(self):
                 parsed = urlparse(self.path)
+                if parsed.path == "/stargate/do/stellar_archive_update_local":
+                    self.send_json(200, get_maintenance_controller().start_update(self, local=True))
+                    return
                 if parsed.path == "/stargate/do/stellar_archive_update":
                     self.send_json(200, get_maintenance_controller().start_update(self))
                     return
