@@ -418,7 +418,7 @@ def patch_address_manager(path):
     )
     method_pattern = re.compile(
         method_start + r".*?"
-        r"(?=    def start_lan_gate_discovery\(self\):)",
+        r"(?=    def (?:start_lan_gate_discovery\(self\)|valid_planet\(self, address\)):)",
         re.DOTALL,
     )
     text, count = method_pattern.subn(MANAGER_METHODS, text, count=1)

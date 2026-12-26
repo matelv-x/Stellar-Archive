@@ -330,3 +330,10 @@ Older private or hardware-control repositories that restore an entire SG1 tree,
 change system services, or lack this contract are intentionally not exposed in
 the About dialog. They must first be converted to a bounded, reversible
 installer so removing one add-on cannot remove another.
+
+
+### Update from a local release
+
+Stellar Archive uses the operating system’s HTTPS route for downloads. A VPN is optional and existing network policy remains in effect.
+
+For an offline update, download the official universal ZIP and its matching .sha256 file from GitHub Releases on a connected computer. Copy both files into the root-owned directory /var/lib/stellar-archive/local-releases on the gate. Keep the directory and both files writable only by root. From **About** open the maintenance panel and choose **Use Local ZIP**. The updater chooses the newest staged version, checks the published SHA-256 and runs the normal installer. It refuses downgrades. Stage only releases and checksums obtained from the official repository.

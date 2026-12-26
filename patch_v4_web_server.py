@@ -25,6 +25,9 @@ GET_BLOCK = """            # STELLAR_ARCHIVE_MAINTENANCE_GET_BEGIN
 
 """
 POST_BLOCK = """            # STELLAR_ARCHIVE_MAINTENANCE_POST_BEGIN
+            if self.path == '/do/stellar_archive_update_local':
+                self.send_json_response(get_maintenance_controller().start_update(self, local=True))
+                return
             if self.path == '/do/stellar_archive_update':
                 self.send_json_response(get_maintenance_controller().start_update(self))
                 return
