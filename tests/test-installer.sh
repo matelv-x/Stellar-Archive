@@ -165,7 +165,7 @@ perl -pi -e 's/sg1-universal-\d+\.\d+\.\d+[^" ]*/sg1-universal-1.3.0/g' "$TARGET
 perl -pi -e 's/stellar-archive-\d+\.\d+\.\d+-status/stellar-archive-1.3.0-extended-route/g' "$TARGET/address_book.htm" "$TARGET/js/address_book.js"
 recovery_output="$("$PACKAGE_DIR/install.sh" --target "$TARGET" --replace both)"
 grep -q 'recover the interrupted 1.3.0 validation run' <<<"$recovery_output"
-grep -q '^1.5.48$' "$TARGET/.stellar-archive-addon/version"
+cmp "$PACKAGE_DIR/VERSION" "$TARGET/.stellar-archive-addon/version"
 grep -q 'mode=original' "$TARGET/address_book.htm"
 grep -q 'mode=retro' "$TARGET/retro/address_book.html"
 
