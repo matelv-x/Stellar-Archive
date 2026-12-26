@@ -36,7 +36,7 @@ if grep -q 'STELLAR_ARCHIVE_GATE_STATUS' "$TARGET/js/address_book.js" "$TEST_ROO
 fi
 
 "$PACKAGE_DIR/install.sh" --target "$TARGET" --replace standalone >/dev/null
-grep -q '^1.5.48$' "$TARGET/.stellar-archive-addon/version"
+cmp "$PACKAGE_DIR/VERSION" "$TARGET/.stellar-archive-addon/version"
 grep -q 'STELLAR_ARCHIVE_GATE_STATUS START' "$TARGET/js/address_book.js"
 grep -q 'STELLAR_ARCHIVE_GATE_STATUS_BEGIN' "$TEST_ROOT/home/pi/sg1_v4/classes/web_server.py"
 grep -q 'STELLAR_ARCHIVE_DIRECTORY_RETRY_BEGIN' "$TEST_ROOT/home/pi/sg1_v4/classes/stargate_address_manager.py"
