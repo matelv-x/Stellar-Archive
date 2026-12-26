@@ -60,15 +60,15 @@ const server=http.createServer((request,response)=>{
     if(archiveUpdateRequests){
       archiveUpdatePolls+=1;
       const stages=[
-        {state:'running',phase:'download',progress:32,message:'Downloading 1.5.49 · 43%'},
+        {state:'running',phase:'download',progress:32,message:'Downloading 1.5.50 · 43%'},
         {state:'running',phase:'verify',progress:76,message:'Verifying release checksum'},
-        {state:'running',phase:'install',progress:88,message:'Installing 1.5.49'},
+        {state:'running',phase:'install',progress:88,message:'Installing 1.5.50'},
         {state:'complete',phase:'complete',progress:100,message:'Updated safely'}
       ];
       archiveTask=stages[Math.min(archiveUpdatePolls-1,stages.length-1)];
     }
     response.writeHead(200,{'content-type':'application/json'});
-    response.end(JSON.stringify({success:true,current_version:'1.5.48',latest_version:archiveUpdateAvailable?'1.5.49':'1.5.48',update_available:archiveUpdateAvailable,update_notes:['Archive notes fixture'],release_url:'https://github.com/matelv-x/Stellar-Archive/releases/tag/v1.5.49',task:archiveTask}));
+    response.end(JSON.stringify({success:true,current_version:'1.5.48',latest_version:archiveUpdateAvailable?'1.5.50':'1.5.48',update_available:archiveUpdateAvailable,update_notes:['Archive notes fixture'],release_url:'https://github.com/matelv-x/Stellar-Archive/releases/tag/v1.5.50',task:archiveTask}));
     return;
   }
   if(requestPath==='/stargate/get/stellar_archive_catalogue'){
@@ -80,7 +80,7 @@ const server=http.createServer((request,response)=>{
     archiveUpdateRequests+=1;
     archiveUpdatePolls=0;
     response.writeHead(200,{'content-type':'application/json'});
-    response.end(JSON.stringify({success:true,message:'Update started',task:{state:'running',phase:'download',progress:5,message:'Downloading 1.5.49'}}));
+    response.end(JSON.stringify({success:true,message:'Update started',task:{state:'running',phase:'download',progress:5,message:'Downloading 1.5.50'}}));
     return;
   }
   if(requestPath==='/stargate/get/stellar_archive_addons'){
@@ -578,7 +578,7 @@ const server=http.createServer((request,response)=>{
     await updateResponse;
     await page.waitForSelector('#addon-progress-overlay[data-state="running"]');
     assert.strictEqual(await page.locator('#addon-progress-eyebrow').textContent(),'STELLAR ARCHIVE SOFTWARE MAINTENANCE');
-    assert.strictEqual(await page.locator('#addon-progress-name').textContent(),'STELLAR ARCHIVE 1.5.48 → 1.5.49');
+    assert.strictEqual(await page.locator('#addon-progress-name').textContent(),'STELLAR ARCHIVE 1.5.48 → 1.5.50');
     await page.waitForFunction(()=>document.querySelector('#addon-progress-bar')?.value>5);
     assert.strictEqual(await page.locator('#addon-progress-bar').getAttribute('style'),null,'progress must not rely on CSP-blocked inline styles');
     await page.waitForFunction(()=>document.querySelector('#addon-progress-overlay')?.dataset.state==='complete');
@@ -752,12 +752,12 @@ const server=http.createServer((request,response)=>{
     await page.reload();
     await page.waitForSelector('#update-notice:not([hidden])',{timeout:10000});
     assert.strictEqual(await page.locator('#update-notice-title').textContent(),'2 UPDATES AVAILABLE');
-    assert((await page.locator('#update-notice-copy').textContent()).includes('Stellar Archive 1.5.49 and 1 add-on update'));
+    assert((await page.locator('#update-notice-copy').textContent()).includes('Stellar Archive 1.5.50 and 1 add-on update'));
     assert(await page.getByRole('button',{name:'ABOUT •'}).evaluate(button=>button.classList.contains('update-available')),'ABOUT must show an update indicator');
     await page.screenshot({path:path.join(__dirname,'validation-automatic-update-banner.png'),fullPage:false});
     await page.locator('#update-notice-open').click();
     await page.waitForSelector('#dialog-maintenance:not([hidden])');
-    assert.strictEqual(await page.locator('#maintenance-status').textContent(),'Stellar Archive 1.5.49 is available.');
+    assert.strictEqual(await page.locator('#maintenance-status').textContent(),'Stellar Archive 1.5.50 is available.');
     assert((await page.locator('#addon-list').textContent()).includes('UPDATE AVAILABLE'));
     assert((await page.locator('#archive-update-notes').textContent()).includes('Archive notes fixture'));
     assert((await page.locator('#addon-manager-status').textContent()).includes('Alarm Clock'),'update review must name the affected add-on');
@@ -774,7 +774,7 @@ const server=http.createServer((request,response)=>{
     await page.waitForSelector('#update-notice:not([hidden])',{timeout:10000});
     await page.locator('#update-notice-open').click();
     await page.waitForSelector('#dialog-maintenance:not([hidden])');
-    assert.strictEqual(await page.locator('#maintenance-status').textContent(),'Stellar Archive 1.5.49 is available.');
+    assert.strictEqual(await page.locator('#maintenance-status').textContent(),'Stellar Archive 1.5.50 is available.');
     assert.strictEqual(await page.locator('#check-archive-update').textContent(),'UPDATE');
     assert(await page.locator('.archive-row').evaluate(row=>row.classList.contains('update-row')),'cached archive update must remain highlighted in About');
 

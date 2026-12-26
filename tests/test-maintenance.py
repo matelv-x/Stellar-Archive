@@ -115,6 +115,32 @@ class MaintenanceTests(unittest.TestCase):
         args = self.marker.read_text(encoding="utf-8").splitlines()
         self.assertEqual(args, ["--platform", "v4", "--target", "/tmp/example-web", "--replace", "standalone"])
 
+    def test_local_update_verifies_checksum_without_accessing_github(self):
+        local_zip = self.root / "sg1_v3_v4_stellar_archive_universal_1.5.30.zip"
+        shutil.copyfile(self.zip_path, local_zip)
+        with zipfile.ZipFile(local_zip, "a") as package:
+            package.writestr("sg1-v3-v4-stellar-archive-universal-v1.5.30/VERSION", "1.5.30\n")
+        checksum = local_zip.with_suffix(".zip.sha256")
+        staged = {"version": "1.5.30", "zip_name": local_zip.name, "local_zip": local_zip, "release_url": ""}
+        with mock.patch.object(self.controller, "local_release", return_value=staged), mock.patch.object(
+            self.controller, "_copy_local_release_file", side_effect=lambda source, target, limit: shutil.copyfile(source, target)
+        ), mock.patch.object(self.controller, "latest_release") as latest, mock.patch.object(
+            self.controller, "_download"
+        ) as download:
+            checksum.write_text("{}  {}\n".format("0" * 64, local_zip.name))
+            self.assertTrue(self.controller.start_update(Handler(), local=True)["success"])
+            self.wait()
+            self.assertEqual(self.controller.task["state"], "failed")
+            self.assertIn("SHA-256", self.controller.task["message"])
+            self.assertFalse(self.marker.exists())
+
+            checksum.write_text("{}  {}\n".format(hashlib.sha256(local_zip.read_bytes()).hexdigest(), local_zip.name))
+            self.assertTrue(self.controller.start_update(Handler(), local=True)["success"])
+            self.wait()
+            self.assertEqual(self.controller.task["state"], "complete", self.controller.task)
+            latest.assert_not_called()
+            download.assert_not_called()
+
     def test_update_fails_when_installer_records_the_old_version(self):
         self.installed_config.unlink()
         result = self.controller.start_update(Handler())
