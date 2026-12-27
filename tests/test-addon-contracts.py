@@ -13,13 +13,21 @@ class AddonContractTests(unittest.TestCase):
 
     def test_every_registered_addon_requires_surgical_uninstall_v2(self):
         addons = [addon for addon in self.registry() if not addon.get("update_only")]
-        self.assertEqual(len(addons), 16)
+        self.assertEqual(len(addons), 18)
         for addon in addons:
             with self.subTest(addon=addon["id"]):
                 self.assertEqual(addon.get("maintenance_contract"), 1)
                 self.assertEqual(addon.get("uninstall_contract"), 2)
                 self.assertIsInstance(addon.get("uninstall"), dict)
                 self.assertTrue(addon["uninstall"].get("argv"))
+
+    def test_hardware_addons_are_private_and_default_to_led_only(self):
+        addons = {addon["id"]: addon for addon in self.registry()}
+        for addon_id in ("white-led-watcher", "first-boot-hardware-configurator"):
+            self.assertEqual(addons[addon_id]["visibility"], "private")
+            self.assertEqual(addons[addon_id]["platforms"], ["v4"])
+        hardware = addons["first-boot-hardware-configurator"]
+        self.assertEqual(hardware["install_options"][0]["default"], "led-only")
 
     def test_lamp_mode_detection_uses_only_owned_markers(self):
         lamp = next(addon for addon in self.registry() if addon["id"] == "lamp-mode")

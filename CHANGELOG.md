@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.51
+
+- Offer White LED Watcher and First Boot Hardware Configurator to gates with dedicated read-only access to their repositories.
+- Support LED-only chevrons 8 and 9 and the optional physical drives across the three First Boot hardware profiles.
+
 ## 1.5.50
 
 - Install an official Stellar Archive update from a locally staged universal ZIP and its published SHA-256. The normal HTTPS update continues to follow the system network configuration.

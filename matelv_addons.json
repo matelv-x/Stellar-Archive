@@ -260,6 +260,128 @@
       "uninstall": {"argv": ["./restore.sh", "{web_root}/debug.htm"], "timeout": 900},
       "archive_integration_files": ["web/debug.htm"],
       "restart_required": false
+    },
+    {
+      "maintenance_contract": 1,
+      "uninstall_contract": 2,
+      "id": "white-led-watcher",
+      "name": "White LED Watcher",
+      "repository": "matelv-x/White-LED-Watcher",
+      "visibility": "private",
+      "platforms": [
+        "v4"
+      ],
+      "detect": {
+        "all": [
+          {
+            "path": ".stellar-white-watcher.json"
+          }
+        ]
+      },
+      "install_options": [
+        {
+          "id": "white_gpio",
+          "label": "White LED wiring",
+          "env": "STELLAR_WHITE_GPIO",
+          "default": "24",
+          "choices": [
+            {
+              "value": "24",
+              "label": "BCM24 (physical pin 18)"
+            },
+            {
+              "value": "17",
+              "label": "BCM17 (physical pin 11)"
+            }
+          ]
+        }
+      ],
+      "install": {
+        "argv": [
+          "python3",
+          "src/stellar_white.py",
+          "install",
+          "--target",
+          "{sg1_root}"
+        ],
+        "timeout": 900
+      },
+      "uninstall": {
+        "argv": [
+          "python3",
+          "src/stellar_white.py",
+          "remove",
+          "--target",
+          "{sg1_root}"
+        ],
+        "timeout": 300
+      },
+      "archive_integration_files": [
+        "classes/web_server.py",
+        "web/debug.htm"
+      ],
+      "restart_required": true
+    },
+    {
+      "maintenance_contract": 1,
+      "uninstall_contract": 2,
+      "id": "first-boot-hardware-configurator",
+      "name": "SG1 v4 Hardware Configurator",
+      "repository": "matelv-x/SG1-v4-First-Boot-Hardware-Configurator",
+      "visibility": "private",
+      "platforms": [
+        "v4"
+      ],
+      "detect": {
+        "all": [
+          {
+            "path": ".stellar-hardware-configurator/receipt.json"
+          }
+        ]
+      },
+      "install_options": [
+        {
+          "id": "chevron_drive",
+          "label": "Chevron 8 and 9 hardware",
+          "env": "STELLAR_CHEVRON_DRIVE",
+          "default": "led-only",
+          "choices": [
+            {
+              "value": "led-only",
+              "label": "LED only"
+            },
+            {
+              "value": "with-drives",
+              "label": "LEDs and installed motors or servos"
+            }
+          ]
+        }
+      ],
+      "install": {
+        "argv": [
+          "python3",
+          "src/stellar_hardware.py",
+          "install",
+          "--target",
+          "{sg1_root}"
+        ],
+        "timeout": 900
+      },
+      "uninstall": {
+        "argv": [
+          "python3",
+          "src/stellar_hardware.py",
+          "remove",
+          "--target",
+          "{sg1_root}"
+        ],
+        "timeout": 300
+      },
+      "archive_integration_files": [
+        "config/milkyway-config.json",
+        "config/defaults-milkyway/config.json.dist"
+      ],
+      "restart_required": true
     }
   ]
 }
