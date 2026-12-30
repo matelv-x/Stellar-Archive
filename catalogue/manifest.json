@@ -1,8 +1,14 @@
 {
   "schemaVersion": 1,
-  "revision": "2026-11-19.4",
-  "generatedAt": "2026-11-19T00:00:00Z",
+  "revision": "2026-12-30.1",
+  "generatedAt": "2026-12-30T00:00:00Z",
   "files": [
+    {
+      "path": "assets/archive-approved-fan-067-lhs-2520-v2.png",
+      "source": "payload/stellar-archive/assets/archive-approved-fan-067-lhs-2520-v2.png",
+      "sha256": "f5a64df3fe681ae67b4ff5963ea02df45bcafe069aef77deacef5cb3bbcbe460",
+      "size": 2398399
+    },
     {
       "path": "assets/archive-approved-fan-096-ankh-nefer-chaapa-ai-v2.png",
       "source": "payload/stellar-archive/assets/archive-approved-fan-096-ankh-nefer-chaapa-ai-v2.png",
@@ -442,12 +448,6 @@
       "size": 808486
     },
     {
-      "path": "assets/archive-concept-fan-067-lhs-2520-v1.png",
-      "source": "payload/stellar-archive/assets/archive-concept-fan-067-lhs-2520-v1.png",
-      "sha256": "3565dd5c0760ee2dbbe4372b266bfbbe87edf17ae7e0f9a6a1c176ee73e80259",
-      "size": 612377
-    },
-    {
       "path": "assets/archive-concept-fan-068-yggdrasil-v1.png",
       "source": "payload/stellar-archive/assets/archive-concept-fan-068-yggdrasil-v1.png",
       "sha256": "41cd6a5f653c1d293dd7ef226065536378b9dc467ab735eb2dc97bb4b03a59db",
@@ -796,34 +796,34 @@
       "size": 653447
     },
     {
-      "path": "assets/optimized/c056f8d58cd632cd5965c1d0a7eb26b5c9535815417bca33cbd9a3b152050223.webp",
-      "source": "payload/stellar-archive/assets/optimized/c056f8d58cd632cd5965c1d0a7eb26b5c9535815417bca33cbd9a3b152050223.webp",
-      "sha256": "c056f8d58cd632cd5965c1d0a7eb26b5c9535815417bca33cbd9a3b152050223",
-      "size": 614262
+      "path": "assets/optimized/b025fa413e40b293d4e451bc3697a1e38c2512d2f4bfff477725867d823aeba6.webp",
+      "source": "payload/stellar-archive/assets/optimized/b025fa413e40b293d4e451bc3697a1e38c2512d2f4bfff477725867d823aeba6.webp",
+      "sha256": "b025fa413e40b293d4e451bc3697a1e38c2512d2f4bfff477725867d823aeba6",
+      "size": 614252
     },
     {
       "path": "data/worlds.js",
       "source": "payload/stellar-archive/data/worlds.js",
-      "sha256": "33aaf318fd32059f13c12e1cf6ae38a92363301cf64df0327d909329a60af926",
-      "size": 126554
+      "sha256": "21db59e1b7540522aaf4abdee91dff34e25514feb5321e4971ff3a376b29708b",
+      "size": 126768
     },
     {
       "path": "data/worlds.json",
       "source": "payload/stellar-archive/data/worlds.json",
-      "sha256": "de406a7bcc9fe792c664754fb93b2b8c15c1901324e437946bd080f367363f26",
-      "size": 184092
+      "sha256": "6789ae17023e7a3dc5d8ffb2c7b62703571dc89495a1bb16e3845ed4d322a89b",
+      "size": 184324
     },
     {
       "path": "thumbnail-sprite.css",
       "source": "payload/stellar-archive/thumbnail-sprite.css",
-      "sha256": "ac07aeb09f3f37fe2af3499dc663191c0ab6bcd56200c2d377a8678b123aee64",
+      "sha256": "1a2ae46068d42356f9bb3a693f69d87767e0d9dbbabcf626fb65779e4ba5a301",
       "size": 7723
     },
     {
       "path": "world-styles.css",
       "source": "payload/stellar-archive/world-styles.css",
-      "sha256": "066426bc3047a12db908162e96bfd631f43e042c8e61fa8b4653c2fb304b232c",
-      "size": 37220
+      "sha256": "ee77605d137d294801e36fb56c9c4af115320ed3dc6f8b1f19267d35ecc1f0a0",
+      "size": 37221
     }
   ]
 }
