@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
-  "catalogueRevision": "2026-11-19.4",
-  "generatedAt": "2026-11-19",
+  "catalogueRevision": "2026-12-30.1",
+  "generatedAt": "2026-12-30",
   "count": 132,
   "addressConvention": "All source sequences omit the final Earth point-of-origin. fullAddress appends symbol 1, matching the active FAN113 DHD speed-dial implementation.",
   "privacy": "Sanitized: no IP addresses, credentials or private network metadata.",
@@ -5442,12 +5442,14 @@
       "galaxy": "Milky Way",
       "designation": "FAN · 067",
       "environment": "RED-DWARF SYSTEM",
-      "classification": "REAL STAR / PLANET UNCONFIRMED",
-      "description": "LHS 2520 is a real red-dwarf star. No confirmed planet is established by the cited astronomy sources, so this fan destination remains fictional.",
+      "classification": "OWNER-CONFIRMED INSPIRATION",
+      "description": "LHS 2520 is a real red dwarf star in the constellation Corvus, approximately 27 light-years from Earth. In 2012, astrophysicist Neil deGrasse Tyson selected it as the fictional home star of Krypton in Action Comics #14. The gate owner chose this designation as a subtle tribute to Superman and his lost homeworld.",
       "evidenceLevel": "verified",
       "sourceRefs": [
         "SIMBAD",
-        "American Museum of Natural History"
+        "American Museum of Natural History",
+        "DC Comics · Action Comics #14 (2012)",
+        "Gate owner"
       ],
       "storedAddress": [
         33,
@@ -5480,8 +5482,8 @@
       "addressNote": "FAN113 source sequence retained; Earth point-of-origin 1 appended for display.",
       "blackHole": false,
       "online": true,
-      "visualStatus": "SOURCE-GUIDED ARTIST RECONSTRUCTION",
-      "visualAsset": "archive-concept-fan-067-lhs-2520-v1.png",
+      "visualStatus": "OWNER-APPROVED ARTIST CONCEPT",
+      "visualAsset": "archive-approved-fan-067-lhs-2520-v2.png",
       "visualMode": "planet",
       "hue": 35,
       "x": 39,
