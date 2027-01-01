@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
-  "catalogueRevision": "2026-12-30.1",
-  "generatedAt": "2026-12-30",
-  "count": 132,
+  "catalogueRevision": "2027-01-01.1",
+  "generatedAt": "2027-01-01",
+  "count": 133,
   "addressConvention": "All source sequences omit the final Earth point-of-origin. fullAddress appends symbol 1, matching the active FAN113 DHD speed-dial implementation.",
   "privacy": "Sanitized: no IP addresses, credentials or private network metadata.",
   "glyphPositions": {
@@ -6997,6 +6997,58 @@
       "x": 67,
       "y": 33,
       "seed": 2357660883
+    },
+    {
+      "id": "fan-097-seed",
+      "name": "Seed",
+      "category": "fan",
+      "galaxy": "Milky Way",
+      "designation": "FAN · 097",
+      "environment": "OCEAN WORLD / ARCHIPELAGOS",
+      "classification": "FAN WORLD · ARTIST CONCEPT",
+      "description": "In this fictional interpretation, Seed is an ocean world where chains of green islands branch out from a vast river delta. From orbit, the islands resemble the first leaves of a germinating seed.",
+      "evidenceLevel": "fictional-placeholder",
+      "sourceRefs": [
+        "FAN113 sanitized address book"
+      ],
+      "storedAddress": [
+        37,
+        38,
+        12,
+        24,
+        30,
+        33
+      ],
+      "verifiedAddress": [
+        37,
+        38,
+        12,
+        24,
+        30,
+        33
+      ],
+      "fullAddress": [
+        37,
+        38,
+        12,
+        24,
+        30,
+        33,
+        1
+      ],
+      "addressLength": 7,
+      "pointOfOrigin": 1,
+      "addressStatus": "source-preserved",
+      "addressNote": "FAN113 source sequence retained; Earth point-of-origin 1 appended for display.",
+      "blackHole": false,
+      "online": null,
+      "visualStatus": "FICTIONAL / UNCONFIRMED VISUAL",
+      "visualAsset": "archive-approved-fan-097-seed-v1.png",
+      "visualMode": "planet",
+      "hue": 87,
+      "x": 81,
+      "y": 72,
+      "seed": 2074401252
     },
     {
       "id": "lan-001-seed-ship-1",
