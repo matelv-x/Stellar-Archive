@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "revision": "2026-12-30.1",
-  "generatedAt": "2026-12-30T00:00:00Z",
+  "revision": "2027-01-01.1",
+  "generatedAt": "2027-01-01T00:00:00Z",
   "files": [
     {
       "path": "assets/archive-approved-fan-067-lhs-2520-v2.png",
@@ -14,6 +14,12 @@
       "source": "payload/stellar-archive/assets/archive-approved-fan-096-ankh-nefer-chaapa-ai-v2.png",
       "sha256": "f8920e6a0c5b04c495350dc519d5791cf0bf724aa28f940c8bbf0dfd78f52d0a",
       "size": 2629857
+    },
+    {
+      "path": "assets/archive-approved-fan-097-seed-v1.png",
+      "source": "payload/stellar-archive/assets/archive-approved-fan-097-seed-v1.png",
+      "sha256": "5476e8700863d0023770c1c78b9d2eb50860efe787c39090a39f7995d58de980",
+      "size": 2695812
     },
     {
       "path": "assets/archive-approved-lan-001-seed-ship-1-v2.png",
@@ -796,34 +802,34 @@
       "size": 653447
     },
     {
-      "path": "assets/optimized/b025fa413e40b293d4e451bc3697a1e38c2512d2f4bfff477725867d823aeba6.webp",
-      "source": "payload/stellar-archive/assets/optimized/b025fa413e40b293d4e451bc3697a1e38c2512d2f4bfff477725867d823aeba6.webp",
-      "sha256": "b025fa413e40b293d4e451bc3697a1e38c2512d2f4bfff477725867d823aeba6",
-      "size": 614252
+      "path": "assets/optimized/9c78aee354bcf645c7afb3a25070db90ca7de196aebad73ad3213b30f072b17c.webp",
+      "source": "payload/stellar-archive/assets/optimized/9c78aee354bcf645c7afb3a25070db90ca7de196aebad73ad3213b30f072b17c.webp",
+      "sha256": "9c78aee354bcf645c7afb3a25070db90ca7de196aebad73ad3213b30f072b17c",
+      "size": 607782
     },
     {
       "path": "data/worlds.js",
       "source": "payload/stellar-archive/data/worlds.js",
-      "sha256": "21db59e1b7540522aaf4abdee91dff34e25514feb5321e4971ff3a376b29708b",
-      "size": 126768
+      "sha256": "5a2f1f543fc0e66b9b50e3ae983d0a784da6d653fa685b0ab7dd5fbfdf326bf1",
+      "size": 127730
     },
     {
       "path": "data/worlds.json",
       "source": "payload/stellar-archive/data/worlds.json",
-      "sha256": "6789ae17023e7a3dc5d8ffb2c7b62703571dc89495a1bb16e3845ed4d322a89b",
-      "size": 184324
+      "sha256": "70fbfbbdad30c2090da4d89c1cbc6b9ae91941f37fe7f81cc0aeee6f056f10ea",
+      "size": 185712
     },
     {
       "path": "thumbnail-sprite.css",
       "source": "payload/stellar-archive/thumbnail-sprite.css",
-      "sha256": "1a2ae46068d42356f9bb3a693f69d87767e0d9dbbabcf626fb65779e4ba5a301",
-      "size": 7723
+      "sha256": "578dec9b7299f1f8b855566202ce6b6f118d4212041f40a149d5ab84800453e7",
+      "size": 7818
     },
     {
       "path": "world-styles.css",
       "source": "payload/stellar-archive/world-styles.css",
-      "sha256": "ee77605d137d294801e36fb56c9c4af115320ed3dc6f8b1f19267d35ecc1f0a0",
-      "size": 37221
+      "sha256": "f12a373356a70b7b5c7a4ceac775af39eb48f052504777bdb08bf74ab7f0b139",
+      "size": 37469
     }
   ]
 }
